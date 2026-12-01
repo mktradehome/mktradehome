@@ -51,7 +51,7 @@ Branch experiment/root-cause-audit-2026-11-25 now:
 - Adds five deterministic Deno tests for immediate SL, immediate TP, ambiguous same-bar SL/TP, incomplete future history, and time exit.
 - Adds a dedicated GitHub Actions workflow.
 
-Validation: the first CI attempt caught missing entryPrice wiring in the short-term replay call and test fixtures. That was corrected. Final GitHub Actions run 45539108188 passed all seven deterministic tests (five replay-exit cases and two 4H-filter cases); run 45539108207 passed the full engine/approval workflow, including type-checking production and shadow Edge Functions and all existing tests. The correction and 4H comparison remain isolated and have not been deployed to Supabase.
+Validation: the first CI attempt caught missing entryPrice wiring in the short-term replay call and test fixtures. That was corrected. Final GitHub Actions run 45539108188 passed all seven deterministic tests (five replay-exit cases and two 4H-filter cases); run 45539108207 passed the full engine/approval workflow, including type-checking production and shadow Edge Functions and all existing tests. The correction and 4H comparison remain isolated from production. The corrected research code was deployed only to the separately named backtest-shadow endpoint as ACTIVE v18; the production market-monitor remains v68.
 
 ## Backtest and data limitations
 
@@ -70,7 +70,7 @@ The separate short-term shadow is more demanding about entry timing: it uses 15M
 
 ## Current status
 
-Production market-monitor is ACTIVE v68. market-monitor-v100-shadow is ACTIVE v5 and market-monitor-v100-backtest-shadow is ACTIVE v17 at the time of this audit. No production function was deployed or changed. Keep new Demo trade approvals paused during the investigation; do not increase lot size or use the Real account.
+Production market-monitor is ACTIVE v68. market-monitor-v100-shadow is ACTIVE v5 and market-monitor-v100-backtest-shadow is ACTIVE v18 at the time of the 2026-12-01 verification. No production signal function was deployed or changed. Keep new Demo trade approvals paused during the investigation; do not increase lot size or use the Real account.
 
 
 ## Additional cross-timeframe outcome pattern
@@ -85,3 +85,14 @@ A second diagnostic join parsed saved timeframe labels for 29 approximate trade-
 The live candidate builder treats 4H as a score-based conflict veto, not a requirement for an explicit 4H BUY/SELL signal. The results make a strict 4H directional-confirmation gate a promising hypothesis to test, particularly for USDJPY and Gold, but not a production conclusion.
 
 The isolated backtest branch now adds a third comparison, fourHourConfirmedShadow: it replays the unchanged baseline and rejects a candidate unless the completed 4H indicator signal explicitly matches the trade direction. It is read-only research code only, has no live signal or execution connection, and must pass CI and historical cost-aware testing before anyone considers promotion. The existing baseline and short-term shadow remain unchanged.
+
+
+## 2026-12-01 operational follow-up
+
+The following read-only checks were completed after the original audit:
+- Production `market-monitor` is ACTIVE v68. In the preceding 24 hours, logs showed 260 successful HTTP 200 invocations, latest at 2026-12-01 21:10 UTC.
+- The isolated `market-monitor-v100-backtest-shadow` is ACTIVE v18, JWT verification enabled, with source hash `77a15f9d55e2d54913ac09a3914a0ea457f02bb87e16d91377cd60ec26238c93`. No invocation of this shadow endpoint was found in the same 24-hour log window, so no historical replay result can yet be reported.
+- Latest saved technical-engine candidate was created at 21:10 UTC on Dec 1. Its metadata records `gptVerified=false`; production technical signal generation remains independent of the GPT analysis endpoint.
+- Latest complete MT5 snapshot is still 2026-11-25 03:59:50 UTC, with $502.83 balance/equity and zero positions at that capture. The closed-trade journal still has 33 rows and its latest closure is Nov 25. These are stale historical records, not a current account-state check.
+- Recorded historical journal totals remain BTCUSD +$7.86 (12), EURUSD +$1.56 (11), USDJPY -$3.68 (5; 0 wins), and XAUUSD -$4.87 (5), total +$0.87. Costs are not fully reconciled.
+- Next step is to run the authenticated shadow replay in the dashboard and inspect coverage/results. Then compare baseline, short-term and 4H-confirmed variants with realistic costs and a chronological untouched out-of-sample period. No live rule change should be made before that evidence exists.

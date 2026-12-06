@@ -1,6 +1,6 @@
 # Mktradehome — Current Project Status
 
-Last verified: 2026-11-21 16:24 UTC
+Last verified: 2026-11-25 (read-only root-cause audit; isolated replay fix passed CI)
 
 ## Project and safety
 - Private personal Exness trading assistant; dashboard: https://mktradehome.pages.dev/
@@ -720,3 +720,58 @@ Last verified: 2026-11-21 16:24 UTC
 - Compared the prior complete Demo snapshot ($513.70 at 2026-11-24 22:11:40 UTC) with the latest complete snapshot ($530.86 at 2026-11-25 00:53:40 UTC): balance increased by $17.16.
 - Five additional trades were approved and executed after the prior snapshot, each with an approval timestamp and a matching MT5 position ID: EURUSD BUY -$0.59; USDJPY BUY -$0.87; EURUSD BUY -$0.32; XAUUSD SELL +$19.32; USDJPY BUY -$0.38. Their recorded P/L totals exactly +$17.16, matching the observed balance increase over that interval.
 - All five positions were closed by the latest complete snapshot; the Demo snapshot reports zero open positions. This supports reconciliation of those five recorded outcomes to the account balance movement, though individual close-deal commission/swap/fee fields and broker close reasons are still not stored separately.
+
+
+## 2026-11-25 · Root-cause investigation and isolated replay-integrity fix
+- Read-only Demo audit: 33 closed journal rows, 14 wins / 19 losses, +$0.87 recorded P/L. By market: BTCUSD +$7.86 (6/12 wins), EURUSD +$1.56 (5/11), USDJPY -$3.68 (0/5), XAUUSD -$4.87 (3/5; average loss -$16.45 vs average win +$9.34). Latest complete account snapshot 03:14:10 UTC: $502.83 balance/equity, zero open positions, complete snapshot.
+- Nearest-time signal attribution is only approximate because trade/queue rows still lack an immutable signal_id. Of 21 approximate matches, GOOD_AND_CLEAR was 3W/3L, -$12.63, PF 0.31; NORMAL was 4W/11L, -$0.25, PF 0.99; 12 rows were not linked by the diagnostic join. Do not interpret these small-sample metrics as durable class performance.
+- Classifier review found GOOD AND CLEAR can be assigned from EMA alignment and directional score thresholds even when saved timeframe indicator labels are WAIT. Example: XAUUSD journal id 155, labelled GOOD AND CLEAR (85), had 5M SELL, 15M WAIT, 1H WAIT, 4H WAIT. This is a label-evidence mismatch to test; production classifier was not changed.
+- Found V100 baseline and short-term shadow replay both skipped the fill candle when checking SL/TP (entry at next candle open, exit scan started one candle later). Isolated fix and deterministic tests added on branch experiment/root-cause-audit-2026-11-25. Final replay-exit CI run 45539108188 passed all seven tests (five replay-exit and two 4H filter tests); full engine/approval run 45539108207 passed type-check and existing tests. The replay fix is deployed only to the isolated backtest-shadow endpoint; it is not deployed to the production signal engine.
+- Production market-monitor ACTIVE v68; V100 shadow ACTIVE v5; V100 backtest shadow ACTIVE v18. No production signal source, Supabase business data, strategy threshold, risk control, approval, queue row, account setting or trade was changed. The isolated research-only backtest-shadow function was deployed separately.
+- Full findings: docs/ROOT_CAUSE_AUDIT_2026-11-25.md. Keep Demo approvals paused during investigation; no lot-size increase or Real-account use.
+
+- Additional read-only timeframe analysis of 29 approximate signal matches: 4H ALIGNED with trade direction was 5W/2L (+$6.49); 4H WAIT was 7W/15L (-$10.48). All five USDJPY losses had 4H WAIT; the latest four losses also had 4H WAIT, while the latest BTCUSD winner had 4H SELL. Small sample and approximate linkage; hypothesis only.
+- The same diagnostic did not support blindly requiring 5M full BUY/SELL labels (2W/6L when aligned versus 9W/11L when WAIT). Do not force all timeframe labels to agree.
+- Added an isolated fourHourConfirmedShadow comparison to the V100 backtest branch. It requires explicit 4H signal alignment for research only; no live signal, approval, risk or execution behavior changed. The two 4H filter tests and the full combined CI run passed (45539108188 and 45539108207).
+
+- 2026-11-25 deployment: isolated `market-monitor-v100-backtest-shadow` deployed to Supabase as ACTIVE v18 (previous v17), SHA `77a15f9d55e2d54913ac09a3914a0ea457f02bb87e16d91377cd60ec26238c93`. JWT verification remains enabled. Deployed files: index.ts plus signal-classification.ts, short-term-shadow.ts, baseline-diagnostics.ts, replay-exit.ts and confirmation-filters.ts.
+- Deployment scope verified: this endpoint reads archived candle history and external rolling OHLC history, then returns simulated comparisons. Source explicitly declares no database writes, approvals, queue items, alerts or trade execution. It contains no trade_signals or mt5_trade_queue write path. Production `market-monitor` remains ACTIVE v68; no production strategy code, account setting or risk limit changed.
+- The deployment was verified by retrieving the deployed function source/version and checking the 4H shadow and fill-candle replay fix are present. A live authenticated POST invocation was not performed in this tool session; the first actual replay run still needs to be triggered from the authenticated Mktradehome app and its returned coverage/results inspected.
+
+
+## 2026-12-01 · Current operational and data-freshness check
+- Supabase Edge Function inventory: production `market-monitor` ACTIVE v68; isolated `market-monitor-v100-backtest-shadow` ACTIVE v18 with JWT verification enabled; deployed shadow source hash `77a15f9d55e2d54913ac09a3914a0ea457f02bb87e16d91377cd60ec26238c93`. The production engine was not changed.
+- Read-only function-log check for the preceding 24 hours found 260 successful HTTP 200 requests to production `market-monitor`, latest at 2026-12-01 21:10 UTC. No request to `market-monitor-v100-backtest-shadow` was found in that window. Production monitoring is running; the historical comparison has not yet been executed.
+- Latest saved candidate rows were generated 2026-12-01 21:10 UTC. Their analysis metadata identifies the independent technical engine; GPT verification is false. This confirms the production engine is not waiting on GPT for signal generation.
+- Latest complete MT5 account snapshot remains 2026-11-25 03:59:50 UTC ($502.83 balance/equity, zero positions, complete at that capture). No newer account snapshot was found. The closed-trade journal still contains 33 trades, with the latest closure 2026-11-25. Current account balance, open positions and post-Nov-25 trading activity therefore cannot be verified from the stored snapshot/journal; do not present the old snapshot as current.
+- Current recorded journal by market remains BTCUSD 12 trades (+$7.86), EURUSD 11 (+$1.56), USDJPY 5 (0 wins, -$3.68), XAUUSD 5 (-$4.87). Total recorded P/L +$0.87 across 33 trades. This is historical EA-journal P/L, not independently reconciled net of all broker costs.
+- Key blockers before any strategy promotion: trigger the authenticated shadow replay from the signed-in dashboard; inspect full per-market/timeframe coverage and all replay outputs; add realistic spread/commission/slippage sensitivity and chronological out-of-sample evaluation; establish immutable signal-to-approval-to-position-to-close linkage and structured close-deal costs/reasons. Do not apply a hard 4H filter or change live thresholds on the basis of the small historical sample.
+- EO Broker research takeaway: its public materials document charting indicators, trend lines, alerts, news insights and a guide to using the economic calendar with technical analysis, but do not disclose a verified proprietary AI signal methodology. Mktradehome already has a market-news feed; a structured economic-calendar/high-impact-event risk gate is a useful separate research item, not yet implemented or validated.
+- No production signal code, risk controls, execution settings, account mode, approval state, queue rows, trades or Supabase business data were changed during this check.
+
+- Dashboard research UI fix prepared on the same isolated PR branch: the V100 replay panel now renders the returned `fourHourConfirmedShadow` metrics alongside baseline and short-term shadow, including 4H rejection counts. Replay result labels were clarified from “Net gross result” to “Gross result”. This is display-only; no production engine or execution behavior changed. Commit `7384530760ccd9bc4b484651b7f64d5ab725812d` plus follow-up field-name correction `9afb1b3153163db7ba7c3c003a04173bccb27fa2`. Latest branch commit currently has no reported CI status checks yet; keep PR #13 unmerged until checks are observed and review is complete.
+
+
+## 2026-12-06 · Live-readiness gate (NO-GO)
+
+A fresh read-only preflight was performed on 2026-12-06. Mktradehome is NOT approved or technically ready for live trading.
+
+### Verified healthy / contained
+- Production `market-monitor` is ACTIVE v68. Function-edge logs for the last 24 hours show 272 HTTP 200 requests, latest 2026-12-06 19:30 UTC, and one HTTP 500 at 03:00 UTC. The 500 needs root-cause review; aggregate log metadata does not expose its application exception.
+- Latest signal rows were generated on Dec 6 by `mktradehome-technical-engine`. Metadata explicitly states `gptVerified=false`; quality score is not win probability.
+- Real-account safety controls are present in deployed source: `create-mt5-real-approval` returns HTTP 403 with real approvals disabled; `mt5-real-bridge` has a hard-coded `enabled() === false` execution gate and rejects claim/claim_close with 423. Keep these locks in place.
+- Demo Exness order endpoint source verifies the account is Demo before sending and fixes volume at 0.01; it is a separate Demo path, not authorization for Real trading.
+
+### Blocking issues
+- Latest complete MT5 account snapshot is 2026-11-25 03:59:50 UTC. No fresh snapshot exists in the database; balance, equity, open positions, margin and account connection cannot be verified today.
+- Closed trade journal still has 33 trades, latest closure 2026-11-25 02:57:52 UTC, journal P/L +$0.87. There is no evidence in this journal of a post-Nov-25 reconciled Demo forward run.
+- Trade queue has 33 executed rows (latest created Nov 25), 8 expired (latest created Nov 20), and 14 failed (latest created Nov 23). No recent queue activity is recorded.
+- `risk_settings` has no rows. Effective account-specific daily loss limit, max daily trades and configured risk percentage cannot be verified from that table.
+- The production market-monitor had one HTTP 500 at 2026-12-06 03:00 UTC. Investigate the function invocation/application logs before treating monitoring as fully reliable.
+- The isolated 4H-confirmation replay endpoint is deployed, but its full authenticated replay has not been run in this audit; therefore no 4H shadow performance evidence is available. PR #13 is open and latest branch commit has no reported CI status checks. Keep unmerged pending tests/review.
+- No current end-to-end proof that fresh MT5 quotes, spread checks, account snapshot, EA heartbeat, approval expiry, duplicate suppression, broker fill confirmation, stop-loss placement, close journaling and emergency stop all work together on the current Demo terminal.
+
+### Release decision
+- **NO-GO for live trading at the start of the coming week.** Do not enable live approvals or execution, do not switch the EA to a Real account, and do not loosen risk gates to meet a calendar deadline.
+- Next sequence: restore and verify current Demo MT5 heartbeat/snapshot; reconcile account and journal; diagnose the 500; establish and verify explicit risk limits; execute a supervised Demo-only end-to-end checklist including SL/TP and emergency stop; run the shadow replay with adequate common history and costs; obtain clean CI and review; only then conduct a separate written live-readiness review. A successful checklist does not imply profitability or guarantee against losses.
+- This preflight was read-only. No account settings, risk settings, queue rows, approvals, trades, production strategy, or live execution controls were changed.

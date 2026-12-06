@@ -750,3 +750,28 @@ Last verified: 2026-11-25 (read-only root-cause audit; isolated replay fix passe
 - No production signal code, risk controls, execution settings, account mode, approval state, queue rows, trades or Supabase business data were changed during this check.
 
 - Dashboard research UI fix prepared on the same isolated PR branch: the V100 replay panel now renders the returned `fourHourConfirmedShadow` metrics alongside baseline and short-term shadow, including 4H rejection counts. Replay result labels were clarified from “Net gross result” to “Gross result”. This is display-only; no production engine or execution behavior changed. Commit `7384530760ccd9bc4b484651b7f64d5ab725812d` plus follow-up field-name correction `9afb1b3153163db7ba7c3c003a04173bccb27fa2`. Latest branch commit currently has no reported CI status checks yet; keep PR #13 unmerged until checks are observed and review is complete.
+
+
+## 2026-12-06 · Live-readiness gate (NO-GO)
+
+A fresh read-only preflight was performed on 2026-12-06. Mktradehome is NOT approved or technically ready for live trading.
+
+### Verified healthy / contained
+- Production `market-monitor` is ACTIVE v68. Function-edge logs for the last 24 hours show 272 HTTP 200 requests, latest 2026-12-06 19:30 UTC, and one HTTP 500 at 03:00 UTC. The 500 needs root-cause review; aggregate log metadata does not expose its application exception.
+- Latest signal rows were generated on Dec 6 by `mktradehome-technical-engine`. Metadata explicitly states `gptVerified=false`; quality score is not win probability.
+- Real-account safety controls are present in deployed source: `create-mt5-real-approval` returns HTTP 403 with real approvals disabled; `mt5-real-bridge` has a hard-coded `enabled() === false` execution gate and rejects claim/claim_close with 423. Keep these locks in place.
+- Demo Exness order endpoint source verifies the account is Demo before sending and fixes volume at 0.01; it is a separate Demo path, not authorization for Real trading.
+
+### Blocking issues
+- Latest complete MT5 account snapshot is 2026-11-25 03:59:50 UTC. No fresh snapshot exists in the database; balance, equity, open positions, margin and account connection cannot be verified today.
+- Closed trade journal still has 33 trades, latest closure 2026-11-25 02:57:52 UTC, journal P/L +$0.87. There is no evidence in this journal of a post-Nov-25 reconciled Demo forward run.
+- Trade queue has 33 executed rows (latest created Nov 25), 8 expired (latest created Nov 20), and 14 failed (latest created Nov 23). No recent queue activity is recorded.
+- `risk_settings` has no rows. Effective account-specific daily loss limit, max daily trades and configured risk percentage cannot be verified from that table.
+- The production market-monitor had one HTTP 500 at 2026-12-06 03:00 UTC. Investigate the function invocation/application logs before treating monitoring as fully reliable.
+- The isolated 4H-confirmation replay endpoint is deployed, but its full authenticated replay has not been run in this audit; therefore no 4H shadow performance evidence is available. PR #13 is open and latest branch commit has no reported CI status checks. Keep unmerged pending tests/review.
+- No current end-to-end proof that fresh MT5 quotes, spread checks, account snapshot, EA heartbeat, approval expiry, duplicate suppression, broker fill confirmation, stop-loss placement, close journaling and emergency stop all work together on the current Demo terminal.
+
+### Release decision
+- **NO-GO for live trading at the start of the coming week.** Do not enable live approvals or execution, do not switch the EA to a Real account, and do not loosen risk gates to meet a calendar deadline.
+- Next sequence: restore and verify current Demo MT5 heartbeat/snapshot; reconcile account and journal; diagnose the 500; establish and verify explicit risk limits; execute a supervised Demo-only end-to-end checklist including SL/TP and emergency stop; run the shadow replay with adequate common history and costs; obtain clean CI and review; only then conduct a separate written live-readiness review. A successful checklist does not imply profitability or guarantee against losses.
+- This preflight was read-only. No account settings, risk settings, queue rows, approvals, trades, production strategy, or live execution controls were changed.

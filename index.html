@@ -182,7 +182,7 @@ label{display:block;font-size:13px;color:#c7d8ee;margin-top:10px}
 <div id="loginMessage" class="status">Sign in to open your trading dashboard.</div>
 </div>
 
-<div id="mkNotifyPanel" role="dialog" aria-modal="true" aria-labelledby="mkNotifyTitle"><div id="mkNotifyCard"><div class="mkNotifyHead"><div><h2 id="mkNotifyTitle">Mktradehome Activity</h2><p>Signals, alerts and recorded trading activity in one place.</p></div><button id="mkNotifyClose" class="secondary" type="button" style="width:auto;margin:0">Close</button></div><div class="mkNotifyTools"><select id="mkNotifyFilter" aria-label="Filter notifications"><option value="all">All activity</option><option value="unread">Unread alerts</option><option value="signals">Signals</option><option value="trades">Trade alerts</option></select><button id="mkNotifyRefresh" class="secondary" type="button">↻ Refresh activity</button></div><div id="mkNotifyStatus" class="status">Activity feed is ready.</div><div id="mkNotifyList"><div class="mkNotifyEmpty">Loading activity…</div></div></div></div>
+<div id="mkNotifyPanel" role="dialog" aria-modal="true" aria-labelledby="mkNotifyTitle"><div id="mkNotifyCard"><div class="mkNotifyHead"><div><h2 id="mkNotifyTitle">Mktradehome Activity</h2><p>Signals, alerts and recorded trading activity in one place.</p></div><button id="mkNotifyClose" class="secondary" type="button" style="width:auto;margin:0">Close</button></div><div class="mkNotifyTools"><select id="mkNotifyFilter" aria-label="Filter notifications"><option value="all">All activity</option><option value="unread">Unread alerts</option><option value="signals">Signals</option><option value="trades">Trade alerts</option></select><button id="mkNotifyRefresh" class="secondary" type="button">↻ Refresh activity</button><button id="mkNotifyEnableDesktop" class="secondary" type="button">Enable desktop notifications</button></div><div id="mkNotifyStatus" class="status">Activity feed is ready.</div><div id="mkNotifyList"><div class="mkNotifyEmpty">Loading activity…</div></div></div></div>
 <div id="dashboard" class="hidden">
 
 <div class="page-nav"><button type="button" class="active" data-page="tradingPage">1 · Trading</button><button type="button" data-page="recordsPage">2 · Records</button><button type="button" data-page="journeyPage">3 · My Journey</button></div>
@@ -546,6 +546,42 @@ async function loadTradingIntelligenceHub(){
 
 /* PRIVATE IN-APP ACTIVITY CENTRE — read-only event feed; only alert read-state can be changed. */
 let mkNotifyRows=[];
+let mkNotifyBadgeTimer=null;
+let mkNotifySeenAlertIds=new Set();
+let mkNotifyBadgeInitialized=false;
+async function refreshMktradehomeAlertBadge(){
+ try{
+  const {data:userData,error:userError}=await supabaseClient.auth.getUser();
+  if(userError||!userData?.user)return;
+  const uid=userData.user.id;
+  const [latest,unreadResult]=await Promise.all([
+   supabaseClient.from("trade_alerts").select("id,alert_type,message,symbol,created_at").eq("user_id",uid).order("created_at",{ascending:false}).limit(30),
+   supabaseClient.from("trade_alerts").select("id",{count:"exact",head:true}).eq("user_id",uid).eq("is_read",false)
+  ]);
+  if(latest.error)throw latest.error;
+  if(unreadResult.error)throw unreadResult.error;
+  const rows=latest.data||[];
+  if(!mkNotifyBadgeInitialized){
+   rows.forEach(row=>mkNotifySeenAlertIds.add(String(row.id)));
+   mkNotifyBadgeInitialized=true;
+  }else{
+   const fresh=rows.filter(row=>!mkNotifySeenAlertIds.has(String(row.id)));
+   fresh.forEach(row=>{
+    mkNotifySeenAlertIds.add(String(row.id));
+    if("Notification" in window&&Notification.permission==="granted"){
+     try{
+      const notice=new Notification(row.alert_type||"Mktradehome alert",{body:row.message||((row.symbol||"Market")+" has a new alert."),icon:"/favicon.ico",tag:"mktradehome-"+row.id});
+      notice.onclick=()=>{window.focus();$("mkNotifyPanel").classList.add("open");loadMktradehomeActivity();notice.close();};
+     }catch(noticeError){console.warn("Desktop notification could not be displayed:",noticeError);}
+    }
+   });
+  }
+  const unread=unreadResult.count??0;
+  $("mkNotifyCount").textContent=unread>99?"99+":String(unread);
+  $("mkNotifyCount").hidden=unread===0;
+  if($("mkNotifyPanel")?.classList.contains("open"))await loadMktradehomeActivity();
+ }catch(error){console.warn("Notification badge refresh delayed:",error);}
+}
 function mkNotifyTime(value){const d=new Date(value);return Number.isNaN(d.getTime())?"Time unavailable":d.toLocaleString();}
 function mkNotifyEsc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
 async function loadMktradehomeActivity(){
@@ -582,6 +618,14 @@ function renderMktradehomeActivity(){
 }
 async function markMktradehomeAlertRead(id){const {data:userData}=await supabaseClient.auth.getUser();if(!userData?.user)return;const {error}=await supabaseClient.from("trade_alerts").update({is_read:true}).eq("id",id).eq("user_id",userData.user.id);if(error){$("mkNotifyStatus").textContent="Could not update alert: "+error.message;return;}await loadMktradehomeActivity();}
 $("mkNotifyBtn")?.addEventListener("click",()=>{$("mkNotifyPanel").classList.add("open");loadMktradehomeActivity();});
+$("mkNotifyEnableDesktop")?.addEventListener("click",async()=>{
+ if(!("Notification" in window)){$("mkNotifyStatus").textContent="This browser does not support desktop notifications.";return;}
+ try{
+  const permission=await Notification.requestPermission();
+  $("mkNotifyStatus").textContent=permission==="granted"?"Desktop notifications enabled while Mktradehome is open.":"Desktop notification permission was not granted. In-app alerts will still update.";
+  if(permission==="granted")await refreshMktradehomeAlertBadge();
+ }catch(error){$("mkNotifyStatus").textContent="Could not request desktop notification permission: "+(error.message||"Please check browser settings.");}
+});
 $("mkNotifyClose")?.addEventListener("click",()=>$("mkNotifyPanel").classList.remove("open"));
 $("mkNotifyRefresh")?.addEventListener("click",loadMktradehomeActivity);
 $("mkNotifyFilter")?.addEventListener("change",renderMktradehomeActivity);
@@ -680,6 +724,9 @@ renderHistory();
 refreshAll();
 refreshSelectedAccount();
 loadTradingIntelligenceHub();
+refreshMktradehomeAlertBadge();
+if(mkNotifyBadgeTimer)clearInterval(mkNotifyBadgeTimer);
+mkNotifyBadgeTimer=setInterval(refreshMktradehomeAlertBadge,30000);
 if(tradingIntelligenceTimer)clearInterval(tradingIntelligenceTimer);
 tradingIntelligenceTimer=setInterval(loadTradingIntelligenceHub,60000);
 refreshMarketNews();

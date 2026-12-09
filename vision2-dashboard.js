@@ -12,7 +12,7 @@
   ["charts","Watch Charts","Interactive charts and multi-timeframe market view"],
   ["scanner","Market Scanner","Compare markets and inspect evidence; WAIT when no candidate qualifies"],
   ["ea-control","EA Control Centre","Preview of the future expert-advisor workstation; not connected to MT5"],
-  ["approval","Approval Centre","Review and manually approve eligible Demo proposals"],
+  ["approval","Approval Centre","Manually approve setups for the selected Demo or Real MT5 account"],
   ["trades","Open Trades","Broker-confirmed positions only"],
   ["history","Trade History","Recorded completed trades and safety records"],
   ["performance","Performance","Backtests and measured outcomes with sample-size warnings"],

@@ -1557,7 +1557,7 @@ const feedFresh=lastApprovalSyncAt>0&&Date.now()-lastApprovalSyncAt<10000;
 const signals=marketList.map(m=>({market:m,a:analyses[m.symbol]}))
 .filter(x=>feedFresh&&x.a&&Date.parse(x.a.expiresAt||"")>Date.now()&&["BUY","SELL"].includes(x.a.overall)&&
  (x.a.engineVerified===true&&x.a.verificationStatus==="PASSED"&&x.a.candidateId!==undefined&&x.a.candidateId!==null&&String(x.a.candidateId).trim().length>0)&&
- Number.isFinite(x.a.entry)&&Number.isFinite(x.a.sl)&&Number.isFinite(x.a.tp1)&&getSignalQuality(x.a)==="INDEPENDENT ENGINE VERIFIED · NOT A WIN PROBABILITY");
+ Number.isFinite(x.a.entry)&&Number.isFinite(x.a.sl)&&Number.isFinite(x.a.tp1)&&["INDEPENDENT ENGINE VERIFIED · NOT A WIN PROBABILITY","QUOTE STALE OR ENTRY MOVED"].includes(getSignalQuality(x.a)));
 
 if(!signals.length){
 container.innerHTML=feedFresh?"<p>No current unexpired BUY or SELL setups pass verification. WAIT remains the correct decision.</p>":"<p>Approval feed is reconnecting. New approvals are hidden until fresh candidate data is confirmed.</p>";

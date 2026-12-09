@@ -750,7 +750,7 @@ lockDashboard();
 
 /* UNIFIED DEMO / REAL MT5 ACCOUNT MONITOR */
 function selectedAccount(){return $("accountSelector")?.value==="real"?"real":"demo";}
-function updateAccountLabels(){const real=selectedAccount()==="real";$("accountMonitorTitle").textContent=real?"Exness Real Account Monitor":"Exness Demo Account Monitor";$("accountRefreshBtn").textContent=real?"Refresh Real Account Data":"Refresh Demo Account Data";$("accountModeNote").textContent=real?"Real MT5 snapshot is connected. Account data is read-only; live approvals and execution remain locked.":"Demo monitoring and approvals are available. Real mode remains read-only; live approvals and execution are locked.";}
+function updateAccountLabels(){const real=selectedAccount()==="real";$("accountMonitorTitle").textContent=real?"Exness Real Account Monitor":"Exness Demo Account Monitor";$("accountRefreshBtn").textContent=real?"Refresh Real Account Data":"Refresh Demo Account Data";$("accountModeNote").textContent=real?"Real account manual approval is enabled in the dashboard. Each candidate must pass independent proof and live-price checks. EA execution remains separately disabled pending bridge verification.":"Demo monitoring and approvals are available. Real approvals are handled by a separate endpoint."; }
 async function refreshSelectedAccount(){
 const btn=$("accountRefreshBtn"),real=selectedAccount()==="real";
 const num=MT5_ACCOUNT,server=real?"Exness-MT5Real30":MT5_SERVER;

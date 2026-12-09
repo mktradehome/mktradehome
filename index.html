@@ -201,7 +201,7 @@ label{display:block;font-size:13px;color:#c7d8ee;margin-top:10px}
 <div id="telegramStatus" class="status">Telegram is not connected yet.</div>
 </div>
 
-<div class="card" id="accountSelectorCard"><h2>Trading Account</h2><p>Choose which MT5 account to monitor and review approvals for. Real-account order execution remains protected by its separate EA safety gate.</p><label for="accountSelector">Selected account</label><select id="accountSelector"><option value="demo" selected>Exness Demo · Trial10</option><option value="real">Exness Real · Manual approval</option></select><div class="small" id="accountModeNote">Demo monitoring and approvals are available. Real approvals require fresh server validation and remain subject to the separate MT5 execution gate.</div></div>
+<div class="card" id="accountSelectorCard"><h2>Trading Account</h2><p>Choose which MT5 account to monitor and review approvals for. Real-account order execution remains protected by its separate EA safety gate.</p><label for="accountSelector">Selected account</label><select id="accountSelector"><option value="demo">Exness Demo · Trial10</option><option value="real" selected>Exness Real · Manual approval</option></select><div class="small" id="accountModeNote">Demo monitoring and approvals are available. Real approvals require fresh server validation and remain subject to the separate MT5 execution gate.</div></div>
 <div class="card" id="accountMonitor"><h2 id="accountMonitorTitle">Exness Demo Account Monitor</h2><p>Live account information received from the selected MT5 bridge.</p><button id="accountRefreshBtn" class="secondary">Refresh Demo Account Data</button><div id="accountStatus" class="status">Waiting for selected MT5 account data...</div><div id="accountData" class="hidden"><hr><div class="row"><span>Balance</span><strong id="accountBalance">--</strong></div><div class="row"><span>Equity</span><strong id="accountEquity">--</strong></div><div class="row"><span>Used margin</span><strong id="accountMargin">--</strong></div><div class="row"><span>Free margin</span><strong id="accountFreeMargin">--</strong></div><div class="row"><span>Currency</span><strong id="accountCurrency">--</strong></div><div class="row"><span>Leverage</span><strong id="accountLeverage">--</strong></div><div class="row"><span>Open position count</span><strong id="accountPositions">--</strong></div><div class="row"><span>Account server</span><strong id="accountServer">--</strong></div><div class="small" id="accountUpdated"></div></div><p class="small">Account details follow the selector. Individual broker-reported trade details are shown in Open Trades when positions are open.</p></div>
 
 <div class="card" id="tradingIntelligenceHub">
@@ -302,7 +302,7 @@ label{display:block;font-size:13px;color:#c7d8ee;margin-top:10px}
 
 <div class="card" id="approvalCentre">
 <div class="approval-centre-heading"><h2>Trade Approval Centre</h2><button id="approvalRefreshBtn" type="button" aria-label="Refresh approval setups" title="Refresh approval setups">↻</button></div>
-<p>Choose which MT5 account should receive the exact setup. Every approval is tied to that account and still requires the separate server and MT5 safety switches.</p>
+<p>Exness Real is selected by default. Each setup is routed to the account shown above and still requires your manual confirmation and the server/MT5 safety checks.</p>
 <p>Approvals are sent to the account selected above.</p>
 <div id="approvalTrades"><p>Waiting for market analysis...</p></div>
 <div id="approvalStatus">Each approval applies only to its exact price setup.</div>
@@ -750,7 +750,7 @@ lockDashboard();
 
 /* UNIFIED DEMO / REAL MT5 ACCOUNT MONITOR */
 function selectedAccount(){return $("accountSelector")?.value==="real"?"real":"demo";}
-function updateAccountLabels(){const real=selectedAccount()==="real";$("accountMonitorTitle").textContent=real?"Exness Real Account Monitor":"Exness Demo Account Monitor";$("accountRefreshBtn").textContent=real?"Refresh Real Account Data":"Refresh Demo Account Data";$("accountModeNote").textContent=real?"Real account manual approval is enabled in the dashboard. Each candidate must pass independent proof and live-price checks. EA execution remains separately disabled pending bridge verification.":"Demo monitoring and approvals are available. Real approvals are handled by a separate endpoint."; }
+function updateAccountLabels(){const real=selectedAccount()==="real";$("accountMonitorTitle").textContent=real?"Exness Real Account Monitor":"Exness Demo Account Monitor";$("accountRefreshBtn").textContent=real?"Refresh Real Account Data":"Refresh Demo Account Data";$("accountModeNote").textContent=real?"Real account is selected by default. Each live approval is checked by the server, then sent to the Real MT5 queue. You must still confirm each exact trade manually.":"Demo monitoring and approvals are available. Real approvals are handled by a separate endpoint."; }
 async function refreshSelectedAccount(){
 const btn=$("accountRefreshBtn"),real=selectedAccount()==="real";
 const num=MT5_ACCOUNT,server=real?"Exness-MT5Real30":MT5_SERVER;
@@ -780,7 +780,7 @@ if(!vals.every(Number.isFinite))throw Error("Snapshot is missing required values
 $("accountCurrency").textContent=x.currency||"--";$("accountServer").textContent=server;$("accountData").classList.remove("hidden");
 const t=x.captured_at||x.capturedAt;
 $("accountUpdated").textContent="Snapshot time: "+(t?new Date(t).toLocaleString():"Not supplied")+(data.age_seconds!==undefined?" · Age: "+data.age_seconds+" sec":"");
-showMessage("accountStatus",real?(data.stale?"Real account snapshot found, but it is stale. Open the Real MT5 terminal and reconnect its bridge. Live approvals remain locked.":"Real account snapshot received in read-only mode. Live approvals remain locked."):(data.stale?"Demo snapshot is stale. Check MT5.":"Demo account snapshot received successfully from MT5."));
+showMessage("accountStatus",real?(data.stale?"Real account snapshot found, but it is stale. Open the Real MT5 terminal and reconnect its bridge. Live approvals remain locked.":"Real account snapshot received. Live approvals require a fresh, complete MT5 snapshot and independent server checks."):(data.stale?"Demo snapshot is stale. Check MT5.":"Demo account snapshot received successfully from MT5."));
 }catch(e){console.error(e);$("accountData").classList.add("hidden");showMessage("accountStatus","Unable to retrieve "+(real?"Real":"Demo")+" data: "+(e.message||"Unknown error"));}finally{btn.disabled=false;}
 }
 
@@ -1695,7 +1695,7 @@ createdAt:Date.now()
 
 showMessage(
 "approvalStatus",
-market.name+" setup saved for the "+(isReal?"REAL":"DEMO")+" account approval queue. "+(isReal?"Real EA execution is still disabled pending bridge verification.":"No order is placed unless the matching MT5 terminal and server execution gates are enabled.")
+market.name+" setup saved for the "+(isReal?"REAL":"DEMO")+" account approval queue. "+(isReal?"The approval is saved to the Real MT5 queue. The connected Real EA must collect and confirm the order; check the execution status before assuming it opened.":"No order is placed unless the matching MT5 terminal and server execution gates are enabled.")
 );
 
 await sendTelegramAlert(

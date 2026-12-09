@@ -201,7 +201,7 @@ label{display:block;font-size:13px;color:#c7d8ee;margin-top:10px}
 <div id="telegramStatus" class="status">Telegram is not connected yet.</div>
 </div>
 
-<div class="card" id="accountSelectorCard"><h2>Trading Account</h2><p>Choose the account view. The Real MT5 connection is receiving account snapshots in read-only mode; live approvals and execution remain locked.</p><label for="accountSelector">Selected account</label><select id="accountSelector"><option value="demo" selected>Exness Demo · Trial10</option><option value="real">Exness Real · Read-only</option></select><div class="small" id="accountModeNote">Demo monitoring and approvals are available. Real mode is display-only for now; no live orders can be approved or executed.</div></div>
+<div class="card" id="accountSelectorCard"><h2>Trading Account</h2><p>Choose which MT5 account to monitor and review approvals for. Real-account order execution remains protected by its separate EA safety gate.</p><label for="accountSelector">Selected account</label><select id="accountSelector"><option value="demo" selected>Exness Demo · Trial10</option><option value="real">Exness Real · Manual approval</option></select><div class="small" id="accountModeNote">Demo monitoring and approvals are available. Real approvals require fresh server validation and remain subject to the separate MT5 execution gate.</div></div>
 <div class="card" id="accountMonitor"><h2 id="accountMonitorTitle">Exness Demo Account Monitor</h2><p>Live account information received from the selected MT5 bridge.</p><button id="accountRefreshBtn" class="secondary">Refresh Demo Account Data</button><div id="accountStatus" class="status">Waiting for selected MT5 account data...</div><div id="accountData" class="hidden"><hr><div class="row"><span>Balance</span><strong id="accountBalance">--</strong></div><div class="row"><span>Equity</span><strong id="accountEquity">--</strong></div><div class="row"><span>Used margin</span><strong id="accountMargin">--</strong></div><div class="row"><span>Free margin</span><strong id="accountFreeMargin">--</strong></div><div class="row"><span>Currency</span><strong id="accountCurrency">--</strong></div><div class="row"><span>Leverage</span><strong id="accountLeverage">--</strong></div><div class="row"><span>Open position count</span><strong id="accountPositions">--</strong></div><div class="row"><span>Account server</span><strong id="accountServer">--</strong></div><div class="small" id="accountUpdated"></div></div><p class="small">Account details follow the selector. Individual broker-reported trade details are shown in Open Trades when positions are open.</p></div>
 
 <div class="card" id="tradingIntelligenceHub">
@@ -1617,7 +1617,7 @@ if(action==="approve"&&getSignalQuality(a)!=="INDEPENDENT ENGINE VERIFIED · NOT
 const currentKey=reviewKey(symbol,a);
 
 if(action==="approve"){
-if(selectedAccount()==="real"){showMessage("approvalStatus","Real-account approvals are still locked. The Real account is visible, but its separate MT5 connection and live-price safety checks must be verified first.");return;}
+const isReal=selectedAccount()==="real";
 const safety=getSafetyState();
 
 if(safety.locked){
@@ -1630,9 +1630,8 @@ showMessage("approvalStatus","Invalid trade prices. Approval blocked.");
 return;
 }
 
-const target="demo";
-const isReal=false;
-const targetAccount=MT5_ACCOUNT+" · "+MT5_SERVER;
+const target=isReal?"real":"demo";
+const targetAccount=isReal?"224224761 · Exness-MT5Real30":MT5_ACCOUNT+" · "+MT5_SERVER;
 const approvalSummary =
 "CONFIRM EXNESS "+(isReal?"REAL":"DEMO")+" TRADE APPROVAL\n\n"+
 "Account: "+targetAccount+"\n"+
@@ -1658,7 +1657,8 @@ if(button)button.disabled=true;
 showMessage("approvalStatus","Sending approval securely to Supabase...");
 
 try{
-const {data,error}=await supabaseClient.functions.invoke("create-mt5-approval",{
+const approvalFunction=isReal?"create-mt5-real-approval":"create-mt5-approval";
+const {data,error}=await supabaseClient.functions.invoke(approvalFunction,{
 body:{candidate_id:a.candidateId}
 });
 
@@ -1695,7 +1695,7 @@ createdAt:Date.now()
 
 showMessage(
 "approvalStatus",
-market.name+" setup saved for the "+(isReal?"REAL":"DEMO")+" account. No order is placed unless the matching MT5 terminal and server execution gates are enabled."
+market.name+" setup saved for the "+(isReal?"REAL":"DEMO")+" account approval queue. "+(isReal?"Real EA execution is still disabled pending bridge verification.":"No order is placed unless the matching MT5 terminal and server execution gates are enabled.")
 );
 
 await sendTelegramAlert(

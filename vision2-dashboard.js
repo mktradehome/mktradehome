@@ -11,6 +11,7 @@
   ["account","My Account","Selected MT5 account and verified account snapshot"],
   ["charts","Watch Charts","Interactive charts and multi-timeframe market view"],
   ["scanner","Market Scanner","Compare markets and inspect evidence; WAIT when no candidate qualifies"],
+  ["ea-control","EA Control Centre","Preview of the future expert-advisor workstation; not connected to MT5"],
   ["approval","Approval Centre","Review and manually approve eligible Demo proposals"],
   ["trades","Open Trades","Broker-confirmed positions only"],
   ["history","Trade History","Recorded completed trades and safety records"],
@@ -59,6 +60,61 @@
    }
   });
  });
+ const ea=views["ea-control"].querySelector(".mk-v2-content");
+ ea.innerHTML=`
+  <section class="card" style="border-color:#d4a72c">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <div><div style="font-size:11px;letter-spacing:1px;color:#f5c542;font-weight:800">EA WORKSTATION · PREVIEW</div><h2 style="margin:5px 0">Expert Advisor Control Centre</h2><p>A visual control room for market review, EA status and trade monitoring.</p></div>
+    <span style="display:inline-block;padding:7px 10px;border:1px solid #d4a72c;border-radius:20px;color:#f5c542;font-size:11px;font-weight:700">PREVIEW ONLY</span>
+   </div>
+   <div class="status" style="border:1px solid #8b6b24">NOT CONNECTED · This screen is a saved interface preview. It is not reading MT5, sending commands or creating trades.</div>
+  </section>
+  <section class="card">
+   <h2>EA Connection Status</h2>
+   <div class="mkHubMetrics">
+    <div class="mkHubMetric"><span>MT5 terminal</span><strong>—</strong></div>
+    <div class="mkHubMetric"><span>Expert Advisor</span><strong>—</strong></div>
+    <div class="mkHubMetric"><span>Last heartbeat</span><strong>—</strong></div>
+   </div>
+   <p class="small">Connection indicators will be populated only after a separately tested MT5 status feed is added.</p>
+  </section>
+  <section class="card">
+   <h2>Market Watchlist</h2>
+   <p>Markets planned for the workstation. No live prices or trading directions are being simulated.</p>
+   <div class="mkHubTable"><table><thead><tr><th>Market</th><th>Live price</th><th>Direction</th><th>EA state</th></tr></thead><tbody>
+    <tr><td>BTC / USD</td><td>—</td><td>—</td><td>Not connected</td></tr>
+    <tr><td>EUR / USD</td><td>—</td><td>—</td><td>Not connected</td></tr>
+    <tr><td>Gold · XAU / USD</td><td>—</td><td>—</td><td>Not connected</td></tr>
+    <tr><td>USD / JPY</td><td>—</td><td>—</td><td>Not connected</td></tr>
+   </tbody></table></div>
+  </section>
+  <section class="card">
+   <h2>Signal &amp; Trade Plan</h2>
+   <div class="mk-v2-placeholder"><strong>No signal loaded</strong><p>Future panel for BUY / SELL / WAIT, entry, stop loss, take profit, timeframe and signal freshness.</p></div>
+   <div class="mkHubMetrics">
+    <div class="mkHubMetric"><span>Entry</span><strong>—</strong></div>
+    <div class="mkHubMetric"><span>Stop loss</span><strong>—</strong></div>
+    <div class="mkHubMetric"><span>Take profit</span><strong>—</strong></div>
+   </div>
+  </section>
+  <section class="card">
+   <h2>Execution &amp; Risk Controls</h2>
+   <div class="row"><span>Approval requirement</span><strong>Manual approval</strong></div>
+   <div class="row"><span>Maximum lot cap</span><strong>0.01 lot</strong></div>
+   <div class="row"><span>Automatic execution</span><strong>Not enabled here</strong></div>
+   <div class="row"><span>Order command channel</span><strong>Not connected</strong></div>
+   <p class="small">This preview contains no execution buttons or command handlers. Existing MT5 bridge and approval safeguards remain untouched.</p>
+  </section>
+  <section class="card">
+   <h2>Open Trades &amp; Performance</h2>
+   <div class="mkHubMetrics">
+    <div class="mkHubMetric"><span>Open positions</span><strong>—</strong></div>
+    <div class="mkHubMetric"><span>Floating P/L</span><strong>—</strong></div>
+    <div class="mkHubMetric"><span>Closed today</span><strong>—</strong></div>
+   </div>
+   <div class="mk-v2-placeholder"><strong>Waiting for verified MT5 data</strong><p>Broker-confirmed positions, entry prices, SL/TP, volume and P/L will appear here only after integration and testing.</p></div>
+  </section>
+ `;
  const trades=views.trades.querySelector(".mk-v2-content");
  const brokerPositions=document.createElement("div");
  brokerPositions.id="mkBrokerPositions";

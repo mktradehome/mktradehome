@@ -743,3 +743,13 @@ Last verified: 2026-11-21 16:24 UTC
 - Latest tested observations: BTCUSD = WATCH_ONLY / SELL (no 15M/5M retest trigger); USDJPY = WATCH_ONLY / BUY (no 15M/5M retest trigger); EURUSD = NO_ALIGNMENT / WAIT; XAUUSD = NO_ALIGNMENT / WAIT. These are one-time shadow observations, not validated trade signals or evidence of profitability.
 - Added Deno type-check and unit tests for pivot confirmation, stale-data rejection and missing-higher-timeframe fail-closed behavior. GitHub Actions run `48608209134` completed SUCCESS: type check and all unit tests passed.
 - No production signal rules, Approval Centre logic, real account settings, existing trades or execution settings were changed. Real new-entry lock remains in place. This feature is a working shadow research component, not live-trading readiness.
+
+
+## Market Structure Lab dashboard panel — 2026-12-10
+- Added `market-structure-shadow-ui.js` and loaded it from `index.html`.
+- The panel reads the latest saved shadow observation for BTCUSD, EURUSD, XAUUSD, and USDJPY using the existing authenticated Supabase client; it refreshes on demand and every five minutes while the dashboard is visible.
+- The panel is explicitly observation-only. It does not create production signals, approvals, alerts, or orders.
+- Verified the scheduled `mktradehome-market-structure-shadow` cron job is active on a five-minute cadence and its first recorded scheduled run succeeded at 2026-12-10 17:50 UTC; the latest saved batch contained all four markets.
+- Security recheck found broader table grants than intended. Corrected them: revoked all table privileges from `anon` and `authenticated`, then granted authenticated users SELECT only. Verified the only remaining authenticated table grant is SELECT and the only RLS policy is SELECT. Edge Function service-role writes remain separate.
+- This panel has been committed to the repository. Public-site deployment/cache propagation has not yet been independently confirmed.
+- Real-account entry lock remains active. This is not authorization or evidence of readiness for live trading.

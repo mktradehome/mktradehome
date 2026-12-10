@@ -58,5 +58,5 @@ Deno.serve(async(req:Request)=>{
  }
  const generatedAt=new Date(now).toISOString();
  const saved=await saveSnapshots(results.map(r=>({generated_at:generatedAt,symbol:r.symbol,state:r.state,direction:r.direction,engine_version:"market-structure-shadow-v1",result:r})),key);
- return json({success:true,engine:"Mktradehome Market Structure Shadow v1",generatedAt,source:"completed archived OHLC candles",method:"confirmed 2-left/2-right swing pivots; HH/HL and LH/LL structure; close-confirmed BOS; wick-reclaim liquidity sweep; ATR-tolerant break/retest; weighted 4H/1H/15M/5M confluence",snapshotsSaved:saved,productionWrites:false,createsApprovals:false,createsQueueItems:false,alerts:false,executesTrades:false,results});
+ return json({success:true,engine:"Mktradehome Market Structure Shadow v1",generatedAt,source:"fresh completed market-data-provider OHLC candles",method:"confirmed 2-left/2-right swing pivots; HH/HL and LH/LL structure; close-confirmed BOS; wick-reclaim liquidity sweep; ATR-tolerant break/retest; weighted 4H/1H/15M/5M confluence",snapshotsSaved:saved,productionWrites:false,createsApprovals:false,createsQueueItems:false,alerts:false,executesTrades:false,results});
 });

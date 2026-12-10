@@ -28,12 +28,12 @@ export function analyseStructure(input:Candle[],timeframe:string,now:number,peri
  const empty=(status:"STALE"|"INSUFFICIENT_DATA",details:string[]):Structure=>({timeframe,status,bias:"UNKNOWN",lastClose:null,atr:null,lastSwingHigh:null,lastSwingLow:null,breakOfStructure:null,liquiditySweep:null,retest:null,details});
  const candles=input.filter(c=>[c.open,c.high,c.low,c.close,c.time].every(Number.isFinite)&&c.open>0&&c.low>0&&c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)&&c.time+periodMs<=now+1000).sort((a,b)=>a.time-b.time);
  const unique=candles.filter((c,i)=>i===0||c.time>candles[i-1].time);
- if(unique.length<60)return empty("INSUFFICIENT_DATA","Need at least 60 valid completed candles.");
+ if(unique.length<60)return empty("INSUFFICIENT_DATA",["Need at least 60 valid completed candles."]);
  const last=unique[unique.length-1],age=now-(last.time+periodMs);
  if(age>periodMs*1.5||age< -1000)return empty("STALE",[`Latest completed ${timeframe} candle is stale or timestamp-invalid.`]);
  const atr=averageAtr(unique);
  const {highs,lows}=confirmedPivots(unique);
- if(highs.length<2||lows.length<2||!atr)return empty("INSUFFICIENT_DATA","Not enough confirmed swing points or ATR data.");
+ if(highs.length<2||lows.length<2||!atr)return empty("INSUFFICIENT_DATA",["Not enough confirmed swing points or ATR data."]);
  const h1=highs[highs.length-1],h0=highs[highs.length-2],l1=lows[lows.length-1],l0=lows[lows.length-2];
  const hh=h1.price>h0.price,hl=l1.price>l0.price,lh=h1.price<h0.price,ll=l1.price<l0.price;
  const bias=hh&&hl?"BULLISH":lh&&ll?"BEARISH":"RANGE";

@@ -177,6 +177,8 @@ label{display:block;font-size:13px;color:#c7d8ee;margin-top:10px}
 <input id="email" type="email" autocomplete="username" placeholder="Email address">
 <input id="password" type="password" autocomplete="current-password" placeholder="Password">
 <button id="loginBtn">Sign In</button>
+<button id="magicLoginBtn" class="secondary" type="button">Email Me a Secure Sign-In Link</button>
+<p class="small" style="margin-top:8px">On a new device, use the secure link sent to your registered email. That device will then remember your session.</p>
 <button id="signupBtn" class="secondary">Create Account</button>
 <button id="resetBtn" class="secondary">Forgot Password</button>
 <div id="loginMessage" class="status">Sign in to open your trading dashboard.</div>
@@ -391,7 +393,7 @@ label{display:block;font-size:13px;color:#c7d8ee;margin-top:10px}
 
 const SUPABASE_URL="https://pjwqyveitncygamaaybi.supabase.co";
 const SUPABASE_KEY="sb_publishable_Ny_yyLQYsjyCNuGAn25ybw_ahxLPjwk";
-const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}});
 
 const MT5_ACCOUNT="486163696";
 const MT5_SERVER="Exness-MT5Trial10";
@@ -655,6 +657,29 @@ showMessage("loginMessage",e.message||"Unable to sign in.");
 $("loginBtn").disabled=false;
 }
 }
+
+async function sendSecureLoginLink(){
+const email=$("email").value.trim();
+if(!email){showMessage("loginMessage","Enter the email address registered to your Mktradehome account.");return;}
+const button=$("magicLoginBtn");
+button.disabled=true;
+showMessage("loginMessage","Sending a secure sign-in link...");
+try{
+const {error}=await supabaseClient.auth.signInWithOtp({
+email,
+options:{
+shouldCreateUser:false,
+emailRedirectTo:window.location.origin+window.location.pathname
+}
+});
+if(error)throw error;
+showMessage("loginMessage","Secure sign-in link sent. Open your registered email on this device and tap the link. This device will then remember your login.");
+}catch(e){
+showMessage("loginMessage",e.message||"Could not send the sign-in link. Check the email address and try again.");
+}finally{button.disabled=false;}
+}
+
+$("magicLoginBtn")?.addEventListener("click",sendSecureLoginLink);
 
 async function signup(){
 const email=$("email").value.trim();

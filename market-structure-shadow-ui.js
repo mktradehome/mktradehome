@@ -1,7 +1,7 @@
 /* Market Structure Shadow monitor — observation only; never creates approvals or trades. */
 (()=> {
  const start=()=>{
-  const dashboard=document.getElementById("dashboard"),client=window.supabaseClient;
+  const dashboard=document.getElementById("dashboard"),client=(typeof supabaseClient!=="undefined"?supabaseClient:null);
   if(!dashboard||!client||document.getElementById("mkStructureShadowCard"))return;
   const card=document.createElement("section");card.id="mkStructureShadowCard";card.className="card";
   card.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h2 style="color:#f5c542;margin:0">Market Structure Lab</h2><p>Independent structure research · observation only</p></div><button id="mkStructureRefresh" class="secondary" type="button" style="width:auto;margin:0;padding:9px 12px">↻ Refresh</button></div><div id="mkStructureStatus" class="status">Loading latest shadow observations…</div><div id="mkStructureRows"></div><p class="small" style="margin-top:10px">A confirmed shadow setup is not a live signal, approval, entry instruction, or probability. Real-account execution remains separately locked.</p>';

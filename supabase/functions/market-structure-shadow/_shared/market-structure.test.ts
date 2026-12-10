@@ -1,4 +1,4 @@
-import { analyseStructure, combineStructure, confirmedPivots, type Candle, type Structure } from "../_shared/market-structure.ts";
+import { analyseStructure, combineStructure, confirmedPivots, type Candle } from "./market-structure.ts";
 function assert(ok:boolean,message:string){if(!ok)throw new Error(message);}
 Deno.test("confirmed swing pivots use right-side confirmation",()=>{
  const values=[10,11,13,11,10,12,14,12,11,13,15,13,12,14,16,14,13,15,17,15,14,16,18,16,15,17,19,17,16,18,20,18,17,19,21,19,18,20,22,20,19,21,23,21,20,22,24,22,21,23,25,23,22,24,26,24,23,25,27,25];

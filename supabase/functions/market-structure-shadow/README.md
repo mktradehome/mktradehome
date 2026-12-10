@@ -16,4 +16,4 @@ This is an observation engine only. It does not create trade signals, approval r
 ## Runtime
 POST to the Supabase Edge Function `market-structure-shadow` with header `x-monitor-secret` set to the existing MARKET_MONITOR_SECRET. No secret belongs in browser code or a public dashboard bundle.
 
-The function reads completed candles from `market_candle_archive` and performs no database writes.
+The function reads fresh completed OHLC candles from the market-data provider and persists only isolated observations to `market_structure_shadow_snapshots`. It never writes production signals, approvals, queue items or trades. Authenticated dashboard users have read-only access to these snapshots.

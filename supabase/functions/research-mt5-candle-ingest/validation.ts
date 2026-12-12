@@ -5,6 +5,8 @@ export type ResearchCandleRow = {
   account_server: "Exness-MT5Trial10";
   symbol: "BTCUSD" | "EURUSD" | "XAUUSD" | "USDJPY";
   broker_symbol: "BTCUSDm" | "EURUSDm" | "XAUUSDm" | "USDJPYm";
+  broker_time_epoch_seconds: number;
+  server_utc_offset_seconds: number;
   timeframe: CollectorTimeframe;
   candle_time: string;
   open: number;
@@ -52,6 +54,12 @@ export function validateCollectorPayload(
   if (typeof timeframe !== "string" || !Object.prototype.hasOwnProperty.call(PERIOD_SECONDS, timeframe)) {
     return { ok: false, error: "Unsupported timeframe." };
   }
+  const serverUtcOffsetSeconds = body.serverUtcOffsetSeconds;
+  if (!Number.isSafeInteger(serverUtcOffsetSeconds) ||
+      (serverUtcOffsetSeconds as number) < -43_200 ||
+      (serverUtcOffsetSeconds as number) > 50_400) {
+    return { ok: false, error: "Invalid broker UTC offset." };
+  }
   const collectorVersion = body.collectorVersion;
   if (typeof collectorVersion !== "string" ||
       collectorVersion.length < 1 || collectorVersion.length > 64) {
@@ -81,7 +89,8 @@ export function validateCollectorPayload(
     if (t <= previousTime) {
       return { ok: false, error: "Candles must be strictly chronological with unique timestamps." };
     }
-    if (t + periodSeconds > nowSeconds) {
+    const utcTime = t - (serverUtcOffsetSeconds as number);
+    if (utcTime + periodSeconds > nowSeconds) {
       return { ok: false, error: "Unclosed or future candles are not accepted." };
     }
     if (![open, high, low, close].every(v => typeof v === "number" && Number.isFinite(v) && v > 0)) {
@@ -102,7 +111,9 @@ export function validateCollectorPayload(
       symbol: SYMBOL_MAP[brokerSymbol as keyof typeof SYMBOL_MAP],
       broker_symbol: brokerSymbol as ResearchCandleRow["broker_symbol"],
       timeframe: timeframe as CollectorTimeframe,
-      candle_time: new Date(t * 1000).toISOString(),
+      broker_time_epoch_seconds: t,
+      server_utc_offset_seconds: serverUtcOffsetSeconds as number,
+      candle_time: new Date(utcTime * 1000).toISOString(),
       open: open as number,
       high: high as number,
       low: low as number,

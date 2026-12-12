@@ -795,3 +795,12 @@ Last verified: 2026-11-21 16:24 UTC
 - Added a pure exit-model helper with tests for BUY TP1, SELL TP1, same-bar stop precedence, and open-at-history-end behaviour.
 - Updated the dashboard's Live Engine Historical Backtest description to explain the TP1-only exit model.
 - Deployed `mktradehome-backtest` v6 with the shared technical engine and single-target exit helper. Historical results remain gross mid-price simulation; spread, commission, swap, slippage and execution differences are still excluded.
+
+## 2026-12-11 — Historical candle archive and backtest integrity repair
+
+- Confirmed the BiQuote OHLC endpoint is a rolling candle window, not a permanent historical archive. The 14-day backtest previously queried that rolling endpoint directly, so it could report only a short recent slice as its actual coverage.
+- Confirmed market_candle_archive already exists with a unique key on (symbol, timeframe, candle_time), but no scheduled Market Foresight archival job was active. The existing five-minute mktradehome-market-monitor cron was active.
+- Deployed market-monitor v71 to preserve newly completed candles from the existing four-timeframe market scan into market_candle_archive. It archives candles even when a quote is stale, while keeping the existing live quote and signal gates unchanged. Archive write failures are logged and do not approve or execute trades.
+- Deployed mktradehome-backtest v7 to read stored candles from market_candle_archive, include a 60-bar warm-up for each timeframe, evaluate only from the valid evaluation start, and report actual coverage, coverage completeness, and warnings for each market. It no longer treats the provider rolling endpoint as long-term history.
+- The archive contains historical rows from earlier Market Foresight runs, but coverage is uneven and some markets have stale latest candles. The new scheduled collector must run and accumulate a longer continuous sample before the requested 14-day backtest can be considered complete. A missing or short sample must not be interpreted as a strategy result.
+- Backtests remain read-only gross mid-price simulations. Spread, commissions, swaps, slippage, and broker-specific fills are not yet modelled. Real-account entry remains locked; Demo/manual approval safeguards and strategy rules were not loosened.

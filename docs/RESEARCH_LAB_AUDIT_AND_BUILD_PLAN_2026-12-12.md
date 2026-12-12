@@ -155,14 +155,19 @@ A failed experiment is useful evidence. Retire it or redesign only with a new ve
 - Quality scores are not probabilities. No guaranteed-profit or guaranteed-win language.
 - Research data and code are versioned; every result records source data range and experiment version.
 
+## Implementation progress
+
+- **Completed in this branch:** added `supabase/functions/research-lab/regime-features.ts`, a pure offline module for directional efficiency, ATR percentile, normalized EMA slope/separation and explicit regime labels. It has five Deno tests covering insufficient data, uptrend, range, volatility expansion, duplicate timestamps and no future-data fetching.
+- **Completed validation:** dedicated Research Lab type-check and unit-test workflow passed on the latest tested code commit. The existing production/shadow engine and dashboard regression workflow also passed.
+- The module is not imported by production functions, is not deployed, and has no path to signals, approvals, alerts, queues or orders.
+
 ## Immediate next engineering tasks
 
 1. Build a data-quality/coverage report that identifies gaps and stale intervals by market/timeframe.
 2. Build a non-overlapping forecast evaluation report and add baseline comparisons.
-3. Add a regime-feature calculation module with unit tests, initially offline/read-only.
-4. Extend the V100 shadow backtest to compare each hypothesis on identical chronological windows and cost scenarios.
-5. Improve quote/deal collection before making execution-cost claims.
-6. Add a Research Lab dashboard section only after the data contract and report outputs are stable.
+3. Extend the V100 shadow backtest to compare each hypothesis on identical chronological windows and cost scenarios.
+4. Improve quote/deal collection before making execution-cost claims.
+5. Add a Research Lab dashboard section only after the data contract and report outputs are stable.
 
 ## External research notes
 

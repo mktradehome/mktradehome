@@ -86,7 +86,11 @@ void CollectFrame(const int symbolIndex, const int frameIndex)
    if(canonicalSymbol == "") return;
 
    datetime now = TimeCurrent();
-   int serverUtcOffsetSeconds = (int)(TimeCurrent() - TimeGMT());
+   // Exness documents MT4/MT5 trading-server time as GMT+0 (UTC+0).
+   // Do not infer this from TimeCurrent()-TimeGMT(): both clocks have
+   // second-level resolution and sampling across a second boundary can
+   // create a false +/-1 second offset for every historical candle.
+   const int serverUtcOffsetSeconds = 0;
    datetime fromTime;
    if(LastUploaded[symbolIndex][frameIndex] > 0)
       fromTime = LastUploaded[symbolIndex][frameIndex] + 1;

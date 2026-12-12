@@ -1,0 +1,33 @@
+name: MT5 Research Collector Tests
+
+on:
+  push:
+    paths:
+      - "supabase/functions/research-mt5-candle-ingest/**"
+      - "mql5/MktradehomeResearchHistoryCollector.mq5"
+      - ".github/workflows/research-mt5-collector.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/research-mt5-candle-ingest/**"
+      - "mql5/MktradehomeResearchHistoryCollector.mq5"
+      - ".github/workflows/research-mt5-collector.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  collector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check
+        run: deno check supabase/functions/research-mt5-candle-ingest/*.ts
+      - name: Unit tests
+        run: deno test supabase/functions/research-mt5-candle-ingest/*test.ts
+      - name: Assert collector has no trading API calls
+        shell: bash
+        run: |
+          ! grep -E 'OrderSend|OrderModify|OrderDelete|PositionClose|CTrade' mql5/MktradehomeResearchHistoryCollector.mq5

@@ -36,6 +36,9 @@ Deno.test("candidate must pass multi-timeframe alignment and price/risk checks",
   const frames={ "4H":mk("BUY"),"1H":mk("BUY"),"15M":mk("BUY"),"5M":mk("WAIT") };
   const c=buildCandidate(frames,{bid:99.99,ask:100.01,stale:false,marketState:"open",quoteAgeSeconds:2});
   assert(c && validateCandidate(c));
+  assertEquals(c.qualityScore,85);
   assertEquals(buildCandidate({...frames,"1H":mk("SELL")},{bid:99.99,ask:100.01,stale:false,marketState:"open",quoteAgeSeconds:2}),null);
+  const allWait={ "4H":mk("WAIT"),"1H":mk("WAIT"),"15M":mk("WAIT"),"5M":mk("WAIT") };
+  assertEquals(buildCandidate(allWait,{bid:99.99,ask:100.01,stale:false,marketState:"open",quoteAgeSeconds:2}),null);
   assertEquals(buildCandidate(frames,{bid:99.99,ask:100.01,stale:true,marketState:"open",quoteAgeSeconds:2}),null);
 });

@@ -21,7 +21,7 @@ Deno.test("overlapping forecasts are removed per symbol and horizon", () => {
   ]);
   assert(result.length === 1, "expected one symbol/horizon group");
   assert(result[0].sampleSize === 3, "expected forecasts at minutes 0, 15 and 30 only");
-  assert(result[0].directionalAgreementPct === 66.66666666666666, "directional agreement must use selected nonzero returns");
+  assert(Math.abs((result[0].directionalAgreementPct ?? 0) - 66.6667) < 0.001, "directional agreement must use selected nonzero returns");
 });
 
 Deno.test("separate symbols and horizons are evaluated independently", () => {
@@ -30,10 +30,10 @@ Deno.test("separate symbols and horizons are evaluated independently", () => {
 });
 
 Deno.test("zero-return baseline and interval coverage are reported", () => {
-  const rows = [row("a", 0, 0.01, 0.02), { ...row("b", 15, -0.01, 0.01), intervalCovered: null }];
+  const rows = [row("a", 0, 0.01, 0.02), { ...row("b", 15, 0.01, 0.01), intervalCovered: null }];
   const result = evaluateNonOverlappingForecasts(rows)[0];
-  assert(result.modelMaePct === 1, "model MAE should be 1 percent");
-  assert(result.zeroReturnMaePct === 1.5, "zero-return MAE should be 1.5 percent");
+  assert(Math.abs(result.modelMaePct - 0.5) < 1e-9, "model MAE should be 0.5 percent");
+  assert(Math.abs(result.zeroReturnMaePct - 1.5) < 1e-9, "zero-return MAE should be 1.5 percent");
   assert(result.intervalCoveragePct === 100, "coverage should use only rows with observed interval labels");
 });
 

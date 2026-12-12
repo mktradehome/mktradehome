@@ -1,5 +1,5 @@
 #property strict
-#property version   "1.02"
+#property version   "1.03"
 #property description "Read-only Mktradehome research history collector. No trading functions."
 
 input string InpFunctionUrl = "https://pjwqyveitncygamaaybi.supabase.co/functions/v1/research-mt5-candle-ingest";
@@ -8,7 +8,7 @@ input string InpSymbols = "BTCUSDm,EURUSDm,XAUUSDm,USDJPYm";
 input int    InpHistoryDays = 20;
 input int    InpBatchSize = 400;
 input int    InpTimerSeconds = 300;
-input string InpCollectorVersion = "research-mt5-candle-collector-1.0.2";
+input string InpCollectorVersion = "research-mt5-candle-collector-1.0.3";
 
 #define SYMBOL_COUNT 4
 #define FRAME_COUNT  4

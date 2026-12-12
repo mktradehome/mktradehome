@@ -14,34 +14,47 @@ jobs:
   historical-range:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect documented historical OHLC range response
+      - name: Verify date-range OHLC on known and missing periods
         shell: bash
         run: |
           set -euo pipefail
-          from="2026-11-26T00:00:00Z"
-          to="2026-11-26T06:00:00Z"
           for symbol in BTCUSD EURUSD USDJPY XAUUSD; do
-            echo "Checking $symbol 5M $from to $to"
-            status=$(curl --silent --show-error --retry 2 --get "https://biquote.io/api/$symbol/ohlc" \
-              --data-urlencode "interval=5m" \
-              --data-urlencode "from=$from" \
-              --data-urlencode "to=$to" \
-              --data-urlencode "limit=1000" \
-              -o "/tmp/$symbol.json" -w "%{http_code}")
-            echo "HTTP $status"
-            if [ "$status" != "200" ]; then
-              head -c 2000 "/tmp/$symbol.json" || true
-              echo
-              exit 1
-            fi
-            jq -e --arg symbol "$symbol" --arg from "$from" --arg to "$to" '
-              (.symbol | ascii_upcase) == $symbol and
-              (.bars | type == "array" and length > 0) and
-              all(.bars[]; .isOpen == false and .openTime >= $from and .openTime < $to)
-            ' "/tmp/$symbol.json" >/dev/null || {
-              echo "Unexpected response shape or no completed candles:"
-              head -c 3000 "/tmp/$symbol.json"
-              exit 1
-            }
-            jq -r '"\(.symbol): \(.bars | length) completed bars; first=\(.bars[-1].openTime); last=\(.bars[0].openTime)"' "/tmp/$symbol.json"
+            for window in known gap; do
+              if [ "$window" = "known" ]; then
+                from="2026-12-10T00:00:00Z"
+                to="2026-12-10T06:00:00Z"
+                require_bars="yes"
+              else
+                from="2026-11-26T00:00:00Z"
+                to="2026-11-26T06:00:00Z"
+                require_bars="no"
+              fi
+              echo "Checking $symbol 5M $window window: $from to $to"
+              status=$(curl --silent --show-error --retry 2 --get "https://biquote.io/api/$symbol/ohlc" \
+                --data-urlencode "interval=5m" \
+                --data-urlencode "from=$from" \
+                --data-urlencode "to=$to" \
+                --data-urlencode "limit=1000" \
+                -o "/tmp/$symbol-$window.json" -w "%{http_code}")
+              echo "HTTP $status"
+              if [ "$status" != "200" ]; then
+                head -c 2000 "/tmp/$symbol-$window.json" || true
+                exit 1
+              fi
+              jq -e --arg symbol "$symbol" --arg from "$from" --arg to "$to" '
+                (.symbol | ascii_upcase) == $symbol and
+                (.bars | type == "array") and
+                all(.bars[]; .isOpen == false and .openTime >= $from and .openTime < $to)
+              ' "/tmp/$symbol-$window.json" >/dev/null || {
+                echo "Unexpected response shape or candle outside requested range:"
+                head -c 3000 "/tmp/$symbol-$window.json"
+                exit 1
+              }
+              count=$(jq '.bars | length' "/tmp/$symbol-$window.json")
+              echo "$symbol $window: $count completed bars"
+              if [ "$require_bars" = "yes" ] && [ "$count" -eq 0 ]; then
+                echo "Known-data control window unexpectedly empty."
+                exit 1
+              fi
+            done
           done

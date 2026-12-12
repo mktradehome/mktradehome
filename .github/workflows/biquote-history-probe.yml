@@ -1,6 +1,9 @@
 name: BiQuote Historical Range Probe
 
 on:
+  push:
+    branches:
+      - "research/archive-continuity-audit-2026-12"
   pull_request:
     paths:
       - ".github/workflows/biquote-history-probe.yml"

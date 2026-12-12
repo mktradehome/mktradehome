@@ -44,3 +44,11 @@
 ## Decision
 
 **Terminal-tested and data-ingest verified for isolated demo research.** Keep the table source-separated from BiQuote/production candles. Before any research result uses it, apply explicit coverage checks and exclude or label unresolved intervals. No production signal rules, Approval Centre settings, real-account state, or execution permissions were changed.
+
+## Cross-source timestamp and price comparison — 2026-12-12
+
+- Compared the Exness MT5 staging rows against the existing BiQuote archive after normalizing timeframe labels (M5 ↔ 5M, M15 ↔ 15M, H1 ↔ 1H, H4 ↔ 4H).
+- Found **13,452 exact symbol/timeframe/timestamp overlaps** spanning all 16 combinations. This supports the UTC timestamp alignment for the overlapping sample; it does not prove every historical candle is complete.
+- On those exact overlaps, average absolute close-price difference was **0.00487%**, median close difference was small, and the 95th percentile was **0.00866%**. The maximum observed difference was **0.22534%** (BTCUSD 15M, 2026-11-22 05:00 UTC).
+- Candle open/close direction agreed on **98.134%** of exact overlaps. Differences are consistent with distinct broker/provider feeds and occasional outliers; the series are not interchangeable.
+- **Decision:** keep Exness MT5 and BiQuote candles separate. Do not concatenate or substitute one source for the other. Any comparative research must preserve source labels, use exact timestamp joins, report feed disagreement, and investigate material outliers before relying on them.

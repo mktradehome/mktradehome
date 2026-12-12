@@ -7,6 +7,7 @@ const now = Date.UTC(2026, 11, 12, 2, 0, 0);
 function payload(candles: unknown[] = [{ time: 1_797_000_000, open: 100, high: 102, low: 99, close: 101, tickVolume: 12, realVolume: 0 }]) {
   return {
     accountServer: "Exness-MT5Trial10",
+    serverUtcOffsetSeconds: 7200,
     brokerSymbol: "BTCUSDm",
     timeframe: "M5",
     collectorVersion: "test-1",
@@ -35,7 +36,7 @@ Deno.test("real server and unsupported broker symbols are rejected", () => {
 });
 
 Deno.test("unclosed candles are rejected", () => {
-  const futureTime = Math.floor(now / 1000) - 100;
+  const futureTime = Math.floor(now / 1000) + 7200 - 100;
   const result = validateCollectorPayload(payload([{ time: futureTime, open: 100, high: 101, low: 99, close: 100, tickVolume: 1, realVolume: 0 }]), now);
   assert(!result.ok, "a candle whose period has not ended must be rejected");
 });

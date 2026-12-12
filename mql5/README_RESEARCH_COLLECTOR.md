@@ -39,4 +39,4 @@ MT5 bar times are broker-server times. The collector records the server UTC offs
 
 ## Validation status
 
-The TypeScript ingest validator and Deno tests are covered by GitHub Actions. The MQL5 source is statically checked to contain no trading API calls, but it still requires compilation in MetaEditor and a controlled demo-terminal test. The schema migration and Edge Function are not deployed by this research branch.
+The TypeScript ingest validator and Deno tests are covered by GitHub Actions. The MQL5 source is statically checked to contain no trading API calls, but it still requires compilation in MetaEditor and a controlled demo-terminal test. The staging-table migration has been applied and the protected ingest Edge Function is active (version 1). The MQL5 source still requires compilation in MetaEditor and a controlled demo-terminal test before any rows are collected.

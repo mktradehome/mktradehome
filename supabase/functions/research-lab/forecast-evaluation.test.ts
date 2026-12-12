@@ -15,7 +15,7 @@ Deno.test("overlapping forecasts are removed per symbol and horizon", () => {
   const result = evaluateNonOverlappingForecasts([
     row("a", 0, 0.01, 0.02),
     row("b", 5, -0.01, 0.01),
-    row("c", 15, 0.02, 0.01),
+    row("c", 15, 0.02, -0.01),
     row("d", 20, 0.01, -0.01),
     row("e", 30, -0.01, -0.02),
   ]);

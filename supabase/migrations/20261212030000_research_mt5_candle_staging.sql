@@ -11,6 +11,8 @@ create table if not exists public.research_mt5_candle_staging (
   timeframe text not null
     check (timeframe in ('M5','M15','H1','H4')),
   candle_time timestamptz not null,
+  broker_time_epoch_seconds bigint not null,
+  server_utc_offset_seconds integer not null check (server_utc_offset_seconds between -43200 and 50400),
   open numeric not null check (open > 0),
   high numeric not null check (high > 0),
   low numeric not null check (low > 0),

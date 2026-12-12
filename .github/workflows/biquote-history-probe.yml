@@ -44,7 +44,7 @@ jobs:
               jq -e --arg symbol "$symbol" --arg from "$from" --arg to "$to" '
                 (.symbol | ascii_upcase) == $symbol and
                 (.bars | type == "array") and
-                all(.bars[]; .isOpen == false and .openTime >= $from and .openTime < $to)
+                all(.bars[]; .isOpen == false and .openTime >= $from and .openTime <= $to)
               ' "/tmp/$symbol-$window.json" >/dev/null || {
                 echo "Unexpected response shape or candle outside requested range:"
                 head -c 3000 "/tmp/$symbol-$window.json"

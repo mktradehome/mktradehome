@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { analyseTimeframe, buildCandidate } from "../_shared/technical-engine.ts";
+import { resolveSingleTargetExit } from "../_shared/backtest-exit.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -57,13 +58,12 @@ function stats(trades:any[]){
     averageR:n?+(trades.reduce((s,x)=>s+x.r,0)/n).toFixed(3):0,
     profitFactor:grossLoss?+(grossWin/grossLoss).toFixed(2):(grossWin? "No losses yet":0),
     maxDrawdownR:+maxDD.toFixed(2),
-    tp1HitPct:n?+(trades.filter(x=>x.tp1).length/n*100).toFixed(1):0,
-    tp2HitPct:n?+(trades.filter(x=>x.tp2).length/n*100).toFixed(1):0,
+    tp1HitPct:n?+(trades.filter(x=>x.exit==="TP1").length/n*100).toFixed(1):0,
   };
 }
 function runOne(symbol:string,data:Record<string,Bar[]>){
   const m15=data["15M"],m5=data["5M"],h1=data["1H"],h4=data["4H"];
-  const allTrades:any[]=[];let i=0,signals=0,notEnough=0;
+  const allTrades:any[]=[];let i=0,signals=0,notEnough=0,openAtEndCount=0;
   const latest=(bars:Bar[],at:number,period:number)=>{
     let lo=0,hi=bars.length;
     while(lo<hi){const mid=(lo+hi)>>1;if(bars[mid].time+period<=at)lo=mid+1;else hi=mid;}
@@ -89,27 +89,18 @@ function runOne(symbol:string,data:Record<string,Bar[]>){
     }
     if(!candidate){i++;continue;}
     const side=candidate.signal,entry=candidate.entry,risk=candidate.riskDistance;
-    const sl=candidate.stopLoss,tp1=candidate.takeProfit1,tp2=candidate.takeProfit2;
+    const sl=candidate.stopLoss,tp1=candidate.takeProfit1;
     signals++;
-    let hit1=false,hit2=false,exitR=0,exitIndex=Math.min(i+96,m15.length-1),exitReason="TIME";
-    for(let j=i+1;j<=exitIndex;j++){
-      const b=m15[j];
-      const stopHit=side==="BUY"?b.low<=sl:b.high>=sl;
-      const t1Hit=side==="BUY"?b.high>=tp1:b.low<=tp1;
-      const t2Hit=side==="BUY"?b.high>=tp2:b.low<=tp2;
-      if(stopHit){exitR=hit1?0.5:-1;exitReason="SL";exitIndex=j;break;}
-      if(!hit1&&t1Hit){hit1=true;exitReason="TP1";}
-      else if(hit1&&t2Hit){hit2=true;exitR=2.5;exitReason="TP2";exitIndex=j;break;}
-      if(j===exitIndex){
-        const close=b.close;
-        const signed=side==="BUY"?(close-entry)/risk:(entry-close)/risk;
-        exitR=hit1?1+0.5*signed:signed;
-      }
+    const outcome=resolveSingleTargetExit(side,entry,sl,tp1,risk,m15,i+1);
+    if(!outcome.closed){
+      openAtEndCount++;
+      i=m15.length;
+      continue;
     }
-    allTrades.push({side,entryTime:new Date(at).toISOString(),entry:+entry.toPrecision(9),r:+exitR.toFixed(3),tp1:hit1,tp2:hit2,exit:exitReason,holdingBars:exitIndex-i,qualityScore:candidate.qualityScore});
-    i=Math.max(i+1,exitIndex);
+    allTrades.push({side,entryTime:new Date(at).toISOString(),entry:+entry.toPrecision(9),r:outcome.r,exit:outcome.reason,holdingBars:outcome.exitIndex-i,qualityScore:candidate.qualityScore});
+    i=Math.max(i+1,outcome.exitIndex);
   }
-  return {symbol,bars:{"5M":m5.length,"15M":m15.length,"1H":h1.length,"4H":h4.length},signalsConsidered:signals,insufficientWarmupBars:notEnough,...stats(allTrades),recentTrades:allTrades.slice(-8)};
+  return {symbol,bars:{"5M":m5.length,"15M":m15.length,"1H":h1.length,"4H":h4.length},signalsConsidered:signals,insufficientWarmupBars:notEnough,openAtEndCount,...stats(allTrades),recentTrades:allTrades.slice(-8)};
 }
 Deno.serve(async(req:Request)=>{
   if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
@@ -132,7 +123,7 @@ Deno.serve(async(req:Request)=>{
       success:true,engine:"mktradehome-technical-engine",engineVersion:"1.0.0",
       testMode:"historical OHLC replay only — no orders, approvals, alerts or database writes",
       requestedDays:days,generatedAt:new Date().toISOString(),
-      assumptions:["Signals are evaluated only after a 15M candle closes using the same shared indicator and candidate builder as the live monitor.", "4H, 1H and 15M must explicitly confirm the same direction; 5M may confirm or remain WAIT but may not oppose.","Entry is the 15M close; simulation begins on the next 15M candle.","50% exits at TP1 (2R), remaining 50% at TP2 (3R).","If stop and a target are both touched in one candle, stop is assumed first.","If TP1 and TP2 occur in the same candle, only TP1 is credited (conservative).","Maximum holding time is 24 hours (96 15M candles).","OHLC history is mid-price only; spread, commission, swap, slippage and broker execution differences are not included.","Quality score is not treated as win probability."],
+      assumptions:["Signals are evaluated only after a 15M candle closes using the same shared indicator and candidate builder as the live monitor.", "4H, 1H and 15M must explicitly confirm the same direction; 5M may confirm or remain WAIT but may not oppose.","Entry is the 15M close; simulation begins on the next 15M candle.","The full position exits at TP1 (2R), matching the MT5 approval queue; TP2 is reference-only.","If stop and a target are both touched in one candle, stop is assumed first.","If TP1 and TP2 occur in the same candle, only TP1 is credited (conservative).","Trades still open at the end of available history are counted separately and excluded from performance metrics.","OHLC history is mid-price only; spread, commission, swap, slippage and broker execution differences are not included.","Quality score is not treated as win probability."],
       results
     });
   }catch(e){return reply({error:e instanceof Error?e.message:"Backtest failed safely."},500);}

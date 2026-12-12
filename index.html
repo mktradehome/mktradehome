@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <style>
-#mkPinLock{position:fixed;inset:0;z-index:100000;background:rgba(3,7,15,.98);display:flex;align-items:center;justify-content:center;padding:22px}#mkPinCard{width:min(390px,100%);background:#101b2b;border:1px solid #d4a72c;border-radius:18px;padding:24px;box-shadow:0 18px 60px #000b}#mkPinCard h2{color:#f5c542;margin-bottom:8px}#mkPinCard p{margin-bottom:12px}#mkPinInput,#mkPinConfirm{font-size:24px;letter-spacing:9px;text-align:center}#mkPinMessage{min-height:38px;margin-top:10px;color:#f5c542;font-size:13px}#lockBtn{width:auto;margin:0 8px 0 0;padding:10px 13px}
+
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Arial,sans-serif;background-color:#05080f;background-image:linear-gradient(rgba(3,8,18,.32),rgba(3,8,18,.40)),url("https://images.unsplash.com/photo-1695453463057-aa5d48d9e3d4?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=2400");background-size:cover;background-position:center bottom;background-attachment:fixed;background-repeat:no-repeat;color:#f4f8ff;padding:16px}
 .container{max-width:900px;margin:auto}
@@ -161,7 +161,7 @@ label{display:block;font-size:13px;color:#c7d8ee;margin-top:10px}
 </style>
 </head>
 <body>
-<div id="mkPinLock" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mkPinTitle"><div id="mkPinCard"><h2 id="mkPinTitle">Mktradehome is locked</h2><p id="mkPinHint">Enter your 6-digit passcode to open your dashboard.</p><input id="mkPinInput" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="Six digit passcode"><input id="mkPinConfirm" class="hidden" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm PIN" aria-label="Confirm six digit passcode"><button id="mkPinSubmit" type="button">Unlock Dashboard</button><button id="mkPinSignOut" type="button" class="secondary">Sign Out &amp; Reset Passcode</button><div id="mkPinMessage"></div></div></div>
+
 <div class="container">
 
 <header>
@@ -169,7 +169,7 @@ label{display:block;font-size:13px;color:#c7d8ee;margin-top:10px}
 <h1>Mktradehome</h1>
 <p>Personal Trading Analysis Assistant</p>
 </div>
-<div style="display:flex;gap:8px;align-items:center"><button id="mkNotifyBtn" type="button" aria-label="Open notifications">🔔 Alerts <span id="mkNotifyCount">0</span></button><button id="lockBtn" class="secondary hidden" type="button">Lock</button><button id="logoutBtn" class="secondary hidden" style="width:auto">Sign Out</button></div>
+<div style="display:flex;gap:8px;align-items:center"><button id="mkNotifyBtn" type="button" aria-label="Open notifications">🔔 Alerts <span id="mkNotifyCount">0</span></button><button id="logoutBtn" class="secondary hidden" style="width:auto">Sign Out</button></div>
 </header>
 
 <div id="loginPanel" class="card">
@@ -770,7 +770,7 @@ foresightRefreshTimer=setInterval(runMarketForesight,300000);
 /* Account snapshots remain on a separate one-minute refresh. */
 accountRefreshTimer=setInterval(refreshSelectedAccount,60000);
 newsRefreshTimer=setInterval(refreshMarketNews,600000);
-lockDashboard();
+
 }
 
 /* UNIFIED DEMO / REAL MT5 ACCOUNT MONITOR */
@@ -2071,11 +2071,11 @@ async function loadTelegramConnectionStatus(){
 }
 $("telegramBtn").addEventListener("click",connectTelegram);
 $("accountSelector").addEventListener("change",()=>{updateAccountLabels();loadRiskSettings();refreshSelectedAccount();renderApprovalCentre();renderHistory();});
-$("lockBtn").addEventListener("click",lockDashboard);
-$("mkPinSubmit").addEventListener("click",submitDashboardPin);
-$("mkPinSignOut").addEventListener("click",async()=>{localStorage.removeItem(PIN_HASH_KEY);localStorage.removeItem(PIN_SALT_KEY);await supabaseClient.auth.signOut();location.reload();});
-$("mkPinInput").addEventListener("keydown",e=>{if(e.key==="Enter")submitDashboardPin();});
-$("mkPinConfirm").addEventListener("keydown",e=>{if(e.key==="Enter")submitDashboardPin();});
+
+
+
+
+
 $("refreshBtn").addEventListener("click",refreshAll);
 $("saveSafetyBtn").addEventListener("click",saveSafetySettings);
 $("resetRiskBtn").addEventListener("click",resetDailyRisk);
@@ -2224,21 +2224,10 @@ if(!button)return;
 handleSignalReview(button.dataset.action,button.dataset.symbol);
 });
 
-/* LOCAL DASHBOARD PASSCODE LOCK */
-const PIN_HASH_KEY="mktradehome_pin_hash_v1";
-const PIN_SALT_KEY="mktradehome_pin_salt_v1";
-const PIN_BYPASS_UNTIL_KEY="mktradehome_pin_bypass_until_v2";
-const PIN_BYPASS_DURATION_MS=24*60*60*1000;
-let dashboardUnlocked=false;
-let pinBypassTimer=null;
-function bytesToHex(bytes){return Array.from(bytes).map(b=>b.toString(16).padStart(2,"0")).join("");}
-async function hashDashboardPin(pin,saltHex){const enc=new TextEncoder();const salt=new Uint8Array(saltHex.match(/.{2}/g).map(x=>parseInt(x,16)));const key=await crypto.subtle.importKey("raw",enc.encode(pin),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:150000,hash:"SHA-256"},key,256);return bytesToHex(new Uint8Array(bits));}
-function pinBypassExpiry(){const saved=localStorage.getItem(PIN_BYPASS_UNTIL_KEY);if(saved===null){const expiry=Date.now()+PIN_BYPASS_DURATION_MS;localStorage.setItem(PIN_BYPASS_UNTIL_KEY,String(expiry));return expiry;}const expiry=Number(saved);return Number.isFinite(expiry)&&expiry>Date.now()?expiry:0;}
-function showPinLock(setup=false){$("mkPinLock").classList.remove("hidden");$("mkPinTitle").textContent=setup?"Create your dashboard passcode":"Mktradehome is locked";$("mkPinHint").textContent=setup?"Create a 6-digit passcode. You will need it whenever the dashboard locks.":"Enter your 6-digit passcode to open your dashboard.";$("mkPinConfirm").classList.toggle("hidden",!setup);$("mkPinSubmit").textContent=setup?"Save Passcode":"Unlock Dashboard";$("mkPinInput").value="";$("mkPinConfirm").value="";showMessage("mkPinMessage","");setTimeout(()=>$("mkPinInput").focus(),100);}
-function lockDashboardNow(){if($("dashboard").classList.contains("hidden"))return;dashboardUnlocked=false;$("dashboard").classList.add("hidden");$("lockBtn").classList.add("hidden");showPinLock(!localStorage.getItem(PIN_HASH_KEY));}
-function lockDashboard(){if($("dashboard").classList.contains("hidden"))return;const expiry=pinBypassExpiry();if(expiry>Date.now()){dashboardUnlocked=true;$("mkPinLock").classList.add("hidden");$("dashboard").classList.remove("hidden");$("lockBtn").classList.add("hidden");startApprovalSync();if(pinBypassTimer)clearTimeout(pinBypassTimer);pinBypassTimer=setTimeout(()=>{if(dashboardUnlocked)lockDashboardNow();},Math.max(0,expiry-Date.now()));return;}lockDashboardNow();}
-async function submitDashboardPin(){const pin=$("mkPinInput").value.trim();const setup=!localStorage.getItem(PIN_HASH_KEY);if(!/^\\d{6}$/.test(pin)){showMessage("mkPinMessage","Passcode must be exactly 6 digits.");return;}try{if(setup){const confirmPin=$("mkPinConfirm").value.trim();if(pin!==confirmPin){showMessage("mkPinMessage","The two passcodes do not match.");return;}const salt=bytesToHex(crypto.getRandomValues(new Uint8Array(16)));const hash=await hashDashboardPin(pin,salt);localStorage.setItem(PIN_SALT_KEY,salt);localStorage.setItem(PIN_HASH_KEY,hash);}else{const salt=localStorage.getItem(PIN_SALT_KEY);const hash=await hashDashboardPin(pin,salt||"");if(hash!==localStorage.getItem(PIN_HASH_KEY)){showMessage("mkPinMessage","Incorrect passcode. Try again.");$("mkPinInput").value="";return;}}dashboardUnlocked=true;$("mkPinLock").classList.add("hidden");$("dashboard").classList.remove("hidden");$("lockBtn").classList.remove("hidden");startApprovalSync();}catch(e){console.error("Dashboard PIN error:",e);showMessage("mkPinMessage","Could not verify passcode on this browser.");}}
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&dashboardUnlocked)lockDashboard();});
+/* Permanently remove the retired local dashboard PIN and temporary bypass data. */
+localStorage.removeItem("mktradehome_pin_hash_v1");
+localStorage.removeItem("mktradehome_pin_salt_v1");
+localStorage.removeItem("mktradehome_pin_bypass_until_v2");
 
 /* AUTH SESSION */
 

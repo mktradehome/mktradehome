@@ -786,3 +786,12 @@ Last verified: 2026-11-21 16:24 UTC
 - BTCUSD was correctly blocked: 4H was SELL, 1H was WAIT, while 15M and 5M were BUY. The reason was `TIMEFRAME_CONFIRMATION`; no directional trade was created from that disagreement.
 - EURUSD, XAUUSD, and USDJPY were held at WAIT because their quotes/market-open state were not confirmed. No stale quote was used to create an entry.
 - This verifies the deployed monitor is applying the stricter shared rule. It does not establish profitability; the next validation is the read-only Live Engine Historical Backtest and then extended Demo observation with execution kept disabled.
+
+
+## 2026-12-12 — Backtest exit parity with MT5
+
+- Merged PR #16 after GitHub Actions run #340 passed. The approval function stores `take_profit_1` as the executable queue take-profit; TP2 is a reference level, not the broker order target.
+- Corrected the historical backtest to close the full simulated position at TP1 (+2R) or SL (-1R), with stop assumed first when both are touched in one OHLC bar. Trades still open at the end of the available history are counted separately and excluded from completed-trade performance metrics.
+- Added a pure exit-model helper with tests for BUY TP1, SELL TP1, same-bar stop precedence, and open-at-history-end behaviour.
+- Updated the dashboard's Live Engine Historical Backtest description to explain the TP1-only exit model.
+- Deployed `mktradehome-backtest` v6 with the shared technical engine and single-target exit helper. Historical results remain gross mid-price simulation; spread, commission, swap, slippage and execution differences are still excluded.

@@ -804,3 +804,29 @@ Last verified: 2026-11-21 16:24 UTC
 - Deployed mktradehome-backtest v7 to read stored candles from market_candle_archive, include a 60-bar warm-up for each timeframe, evaluate only from the valid evaluation start, and report actual coverage, coverage completeness, and warnings for each market. It no longer treats the provider rolling endpoint as long-term history.
 - The archive contains historical rows from earlier Market Foresight runs, but coverage is uneven and some markets have stale latest candles. The new scheduled collector must run and accumulate a longer continuous sample before the requested 14-day backtest can be considered complete. A missing or short sample must not be interpreted as a strategy result.
 - Backtests remain read-only gross mid-price simulations. Spread, commissions, swaps, slippage, and broker-specific fills are not yet modelled. Real-account entry remains locked; Demo/manual approval safeguards and strategy rules were not loosened.
+
+
+## Research Lab progress — 2026-12-12
+
+### Merged research milestones
+- PR #17: isolated offline market-regime feature module and baseline audit.
+- PR #18: non-overlapping forecast evaluation and OHLC/time-series integrity helpers.
+- PR #19: archive continuity audit and live BiQuote historical-range probe.
+- PR #20: separate Exness demo MT5 historical-candle collector, staging schema and protected ingest endpoint.
+
+### Evidence and limitations
+- Existing forecast baseline does not consistently beat a zero-return forecast. Non-overlapping samples remain small; forecast accuracy is not trade profitability.
+- Candle archive contains valid OHLC in inspected rows but has multi-day gaps. The five-minute cron job's successful enqueue is not proof the Edge Function completed.
+- BiQuote's date-range endpoint returned recent control candles but zero bars for the known missing 2026-11-26 window across BTCUSD, EURUSD, USDJPY and XAUUSD. Its OHLC series is a rolling window, not a deep-history archive.
+- Cross-market correlations changed materially across the three observed weeks and are not eligible for signal use.
+
+### MT5 research collector deployment
+- Additive table `research_mt5_candle_staging` has been applied. RLS is enabled; table currently contains zero rows.
+- New Edge Function `research-mt5-candle-ingest` is active at version 1. It authenticates with the existing private `MT5_BRIDGE_SECRET` header, accepts only `Exness-MT5Trial10`, and writes only to the research staging table.
+- The endpoint's invalid-secret rejection is verified by GitHub Actions (HTTP 401).
+- MQL5 EA source: `mql5/MktradehomeResearchHistoryCollector.mq5`. It reads completed M5/M15/H1/H4 rates for the four Exness demo symbols and has no trading API calls. Deno validation tests and static no-trading checks pass.
+- **Pending external validation:** compile the EA in MetaEditor and run it on the Exness demo terminal. Do not attach it to the Real account. Verify uploaded row counts and broker-time/UTC alignment before using the data.
+
+### Production safety
+- No production signal rules, Approval Centre, MT5 execution bridge, real-account state or trade permissions were changed by these research milestones.
+- Manual trade approval remains mandatory. Research data must remain source-separated from BiQuote data until its timezone and price-feed differences are validated.

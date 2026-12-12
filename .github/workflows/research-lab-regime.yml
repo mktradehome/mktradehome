@@ -1,0 +1,27 @@
+name: Research Lab Regime Feature Tests
+
+on:
+  push:
+    paths:
+      - "supabase/functions/research-lab/**"
+      - ".github/workflows/research-lab-regime.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/research-lab/**"
+      - ".github/workflows/research-lab-regime.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  regime-features:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check
+        run: deno check supabase/functions/research-lab/regime-features.ts supabase/functions/research-lab/regime-features.test.ts
+      - name: Unit tests
+        run: deno test supabase/functions/research-lab/regime-features.test.ts

@@ -820,12 +820,15 @@ Last verified: 2026-11-21 16:24 UTC
 - BiQuote's date-range endpoint returned recent control candles but zero bars for the known missing 2026-11-26 window across BTCUSD, EURUSD, USDJPY and XAUUSD. Its OHLC series is a rolling window, not a deep-history archive.
 - Cross-market correlations changed materially across the three observed weeks and are not eligible for signal use.
 
-### MT5 research collector deployment
-- Additive table `research_mt5_candle_staging` has been applied. RLS is enabled; table currently contains zero rows.
-- New Edge Function `research-mt5-candle-ingest` is active at version 1. It authenticates with the existing private `MT5_BRIDGE_SECRET` header, accepts only `Exness-MT5Trial10`, and writes only to the research staging table.
-- The endpoint's invalid-secret rejection is verified by GitHub Actions (HTTP 401).
-- MQL5 EA source: `mql5/MktradehomeResearchHistoryCollector.mq5`. It reads completed M5/M15/H1/H4 rates for the four Exness demo symbols and has no trading API calls. Deno validation tests and static no-trading checks pass.
-- **Pending external validation:** compile the EA in MetaEditor and run it on the Exness demo terminal. Do not attach it to the Real account. Verify uploaded row counts and broker-time/UTC alignment before using the data.
+### MT5 research collector deployment — terminal verified (2026-12-12)
+- PR #23 merged: `f44964b3938b41a042fce46f0de6da147f0faadf`. Collector source is v1.03 and remains restricted to `Exness-MT5Trial10`.
+- User compiled the MQL5 EA in MetaEditor: 0 errors, 0 warnings. The EA was attached to the demo BTCUSDm chart; successful uploads from all four symbols and all four timeframes were confirmed in Supabase.
+- Validation record: `docs/RESEARCH_COLLECTOR_VALIDATION.md`.
+- Latest read-only database check: 26,552 rows across all 16 symbol/timeframe combinations; newest candle 2026-12-12 03:35 UTC; latest upload 03:41:30 UTC; zero future-dated rows. A prior full integrity audit found zero duplicate candle keys, zero invalid OHLC geometry, and zero negative volume values.
+- Staging table is RLS-enabled and has no anon/authenticated table grants or client RLS policies. Only postgres/service_role grants were found. The ingest function authenticates the private secret, validates payloads and upserts to the staging table.
+- Weekend and scheduled daily session closures remain as real data gaps. A few isolated 10-minute M5 gaps remain unexplained and are explicitly flagged; no synthetic candles are inserted.
+- Research data remains source-separated from BiQuote and production candles. This sample is not yet sufficient to claim continuous long-horizon coverage or strategy profitability.
+- The collector has no trade/order functions and does not touch production signal rules, Approval Centre, real-account state, or execution permissions.
 
 ### Production safety
 - No production signal rules, Approval Centre, MT5 execution bridge, real-account state or trade permissions were changed by these research milestones.

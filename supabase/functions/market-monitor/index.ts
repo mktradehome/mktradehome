@@ -145,8 +145,6 @@ export function buildCandidate(
   if (opposite(s4) < -30) return null;
   const m15 = frames["15M"];
   const m15Aligned = side === "BUY" ? m15.ema20 >= m15.ema50 : m15.ema20 <= m15.ema50;
-  // A strong 15M pullback can still qualify when price has reclaimed the
-  // trend-side EMA50 and 5M momentum has turned back with the 1H trend.
   if (!m15Aligned || opposite(s15) < -25) return null;
   if (opposite(s5) < -40) return null;
 

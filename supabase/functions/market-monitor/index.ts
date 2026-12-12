@@ -114,6 +114,29 @@ async function getFrame(symbol:string,frame:{key:Timeframe;interval:string}){
  console.log("MKTRADEHOME_CANDLE_AUDIT",JSON.stringify({symbol,requested:frame.interval,returned:Array.isArray(p)?"array":p.interval||"unspecified",bars:candles.length,medianStepSeconds:medianStep/1000,lastOpenTime:new Date(candles[candles.length-1].time).toISOString(),lastClose:candles[candles.length-1].close}));
  return candles;
 }
+async function archiveCompletedCandles(db:any,symbol:string,sets:Candle[][]){
+ const rows:any[]=[];
+ for(let i=0;i<frames.length;i++){
+  const frame=frames[i],candles=sets[i];
+  const {data:last,error}=await db.from("market_candle_archive")
+   .select("candle_time").eq("symbol",symbol).eq("timeframe",frame.key)
+   .order("candle_time",{ascending:false}).limit(1).maybeSingle();
+  if(error)throw new Error("Archive latest-candle lookup failed for "+symbol+" "+frame.key+": "+error.message);
+  const lastTime=last?.candle_time?Date.parse(last.candle_time):0;
+  if(last?.candle_time&&!Number.isFinite(lastTime))throw new Error("Invalid archive timestamp for "+symbol+" "+frame.key);
+  for(const c of candles)if(c.time>lastTime)rows.push({
+   symbol,timeframe:frame.key,candle_time:new Date(c.time).toISOString(),
+   open:c.open,high:c.high,low:c.low,close:c.close,source:"biquote.io"
+  });
+ }
+ if(rows.length){
+  const {error}=await db.from("market_candle_archive").upsert(rows,{
+   onConflict:"symbol,timeframe,candle_time",ignoreDuplicates:true
+  });
+  if(error)throw new Error("Candle archive upsert failed for "+symbol+": "+error.message);
+ }
+ return rows.length;
+}
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers});
  if(req.method!=="POST")return reply({error:"POST required"},405);
@@ -129,10 +152,17 @@ Deno.serve(async(req)=>{
    try{
     const q=quotes[symbol],bid=Number(q?.bid),ask=Number(q?.ask),age=Number(q?.quoteAgeSeconds);
     const quote={bid,ask,stale:q?.stale,marketState:symbol==="BTCUSD"?"open":String(q?.marketState||"").toLowerCase(),quoteAgeSeconds:age};
+    // Preserve newly completed candles on every scheduled scan, even if the quote is stale.
+    const sets=await Promise.all(frames.map(f=>getFrame(symbol,f)));
+    try{
+     const archived=await archiveCompletedCandles(db,symbol,sets);
+     if(archived)console.log("MKTRADEHOME_CANDLES_ARCHIVED",JSON.stringify({symbol,rows:archived}));
+    }catch(archiveError){
+     console.error("MKTRADEHOME_CANDLE_ARCHIVE_ERROR",symbol,archiveError instanceof Error?archiveError.message:"archive failed");
+    }
     if(!q||quote.stale!==false||quote.marketState!=="open"||!Number.isFinite(age)||age<0||age>30||!Number.isFinite(bid)||!Number.isFinite(ask)||bid<=0||ask<bid){
      results.push({symbol,signal:"WAIT",reason:"Quote is stale, invalid or market is not confirmed open."});continue;
     }
-    const sets=await Promise.all(frames.map(f=>getFrame(symbol,f)));
     const tf={} as Record<Timeframe,ReturnType<typeof analyseTimeframe>>;
     for(let i=0;i<frames.length;i++)tf[frames[i].key]=analyseTimeframe(sets[i],frames[i].key);
     const intelligence=buildMarketIntelligence(tf);

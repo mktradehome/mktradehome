@@ -39,7 +39,8 @@ bool SendBatch(const string brokerSymbol,
                const string canonicalSymbol,
                const string timeframe,
                const string candleJson,
-               const int count)
+               const int count,
+               const int serverUtcOffsetSeconds)
 {
    if(count <= 0) return true;
    string server = AccountInfoString(ACCOUNT_SERVER);
@@ -70,13 +71,13 @@ bool SendBatch(const string brokerSymbol,
    return true;
 }
 
-void CollectFrame(const int symbolIndex, const int frameIndex, const bool initial)
+void CollectFrame(const int symbolIndex, const int frameIndex)
 {
    string brokerSymbol = Symbols[symbolIndex];
    string canonicalSymbol = CanonicalSymbol(brokerSymbol);
    if(canonicalSymbol == "") return;
 
-   datetime now = TimeCurrent();
+   datetime now = TimeCurrent();\n   int serverUtcOffsetSeconds = (int)(TimeCurrent() - TimeGMT());
    datetime fromTime;
    if(LastUploaded[symbolIndex][frameIndex] > 0)
       fromTime = LastUploaded[symbolIndex][frameIndex] + 1;
@@ -122,7 +123,7 @@ void CollectFrame(const int symbolIndex, const int frameIndex, const bool initia
 
       if(batchCount >= InpBatchSize)
       {
-         if(!SendBatch(brokerSymbol, canonicalSymbol, FrameNames[frameIndex], batchJson, batchCount))
+         if(!SendBatch(brokerSymbol, canonicalSymbol, FrameNames[frameIndex], batchJson, batchCount, serverUtcOffsetSeconds))
             return;
          LastUploaded[symbolIndex][frameIndex] = batchLastTime;
          batchCount = 0;
@@ -141,7 +142,7 @@ void CollectAll()
 {
    for(int s = 0; s < SYMBOL_COUNT; s++)
       for(int f = 0; f < FRAME_COUNT; f++)
-         CollectFrame(s, f, initial);
+         CollectFrame(s, f);
 }
 
 int OnInit()

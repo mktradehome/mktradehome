@@ -849,3 +849,16 @@ Last verified: 2026-11-21 16:24 UTC
 - Consecutive MT5 candle intervals show recurring 21:55–22:05 UTC FX M5 and 21:00–23:00 UTC XAUUSD H1 breaks that align with daily session closures in this sample.
 - The 2026-12-08 19:15–19:25 UTC M5 gap appears simultaneously in EURUSD, USDJPY and XAUUSD, suggesting a shared collection/upload interruption; BTCUSD also has an isolated 10-minute M5 gap on 2026-12-06. These remain unresolved and are not filled.
 - Updated the validation record with this classification. Historical testing must segment or reject unresolved intervals and preserve real session closures.
+
+
+## 2026-12-12 — Unified evidence shadow layer (v1)
+
+- Added `public.unified_evidence_shadow_snapshots` with RLS enabled. Anonymous access is denied; authenticated reads are limited to the configured dashboard owner; service-role inserts are allowed.
+- Deployed `unified-evidence-shadow` Edge Function v2 with JWT verification and server-side dashboard-user authorization.
+- Added the dashboard's Unified Evidence Lab panel and manual **Run evidence check** control.
+- The shadow evaluator compares the latest technical candidate proof, four Exness demo candle timeframes, Market Structure, Market Foresight and quote freshness. It emits GOOD AND CLEAR / NORMAL / WAIT with explicit reason codes.
+- Forecast probabilities remain excluded because the current forecast archive has zero calibrated probability rows. No win probability is inferred from the technical score.
+- Current source audit: 26,555 MT5 demo candle rows; 6,300 Foresight forecasts (zero calibrated); 411 Market Structure snapshots per market. Some latest structure snapshots report WAIT_DATA/stale inputs and must remain blockers/visible gaps.
+- First end-to-end run is pending the user's signed-in dashboard session. The database table is empty until the dashboard's Run evidence check button is used.
+- Safety: evaluator only inserts into the new shadow table. It does not write to production signals, Approval Centre, bridge/account state, trade queues or execution settings. No cron is enabled; first runs are manual.
+- Full design and validation gate: `docs/UNIFIED_EVIDENCE_SHADOW.md`.

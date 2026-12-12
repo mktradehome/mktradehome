@@ -766,3 +766,15 @@ Last verified: 2026-11-21 16:24 UTC
 - Expired three stale approval rows (one Demo and two Real) whose expiry timestamps had passed. A subsequent query returned no rows with status `approved` or `executing`. No trade was opened or closed by this repair.
 - User confirmed both accounts show no open positions and balances are as expected. The latest stored snapshots are not equally fresh, so they are not a substitute for a current MT5 check.
 - Trading remains paused. The MT5 terminal's local Algo Trading / EA execution switch has not been independently verified in this repair session; do not approve any candidate or re-enable execution until that switch and the deployed end-to-end flow are checked.
+
+
+## 2026-12-12 — Shared live-engine parity repair
+
+- Merged PR #15 after GitHub Actions run #335 passed. The shared technical engine now owns indicator calculation, timeframe scoring, and candidate construction. The live `market-monitor` imports those functions instead of maintaining its own duplicate implementation.
+- Approval proof validation now calls the same shared timeframe scoring function. The historical backtest now replays completed candles through the same shared analyser and candidate builder used by the live monitor, rather than its previous separate signal rules.
+- Updated the dashboard label from “Legacy Historical Backtest · Older Rules” to “Live Engine Historical Backtest” and disclosed that it is gross mid-price simulation only.
+- Deployed Supabase Edge Functions: `market-monitor` v70, `create-mt5-approval` v25, `create-mt5-real-approval` v7, and `mktradehome-backtest` v5. The shared technical engine and timeframe helper were included with each relevant deployment.
+- The historical backtest still excludes spread, commission, swap, slippage, and broker execution differences because the historical OHLC source provides mid-price candles. Do not use its gross results as proof of profitability; cost modelling and out-of-sample evaluation remain required.
+- Rechecked the five-minute `mktradehome-market-monitor` cron: active and scheduled every five minutes. The latest recorded run at 00:45 UTC succeeded before the v70 deployment; the first post-v70 scheduled invocation still needs log verification.
+- Rechecked the trade queue: no rows remain in `approved` or `executing` status. The Real bridge remains v16 with `enabled() === false`; direct Exness order routing remains Demo-only.
+- Trading remains paused. Do not approve candidates or re-enable EA execution until a post-deployment scan is verified and the MT5 terminal's local Algo Trading switch is checked.

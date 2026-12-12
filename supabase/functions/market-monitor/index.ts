@@ -147,11 +147,7 @@ export function buildCandidate(
   const m15Aligned = side === "BUY" ? m15.ema20 >= m15.ema50 : m15.ema20 <= m15.ema50;
   // A strong 15M pullback can still qualify when price has reclaimed the
   // trend-side EMA50 and 5M momentum has turned back with the 1H trend.
-  const pullbackReversal = opposite(s15) < -25 &&
-    (side === "SELL"
-      ? price < m15.ema50 && frames["5M"].close < frames["5M"].ema20 && frames["5M"].macdHistogram < 0
-      : price > m15.ema50 && frames["5M"].close > frames["5M"].ema20 && frames["5M"].macdHistogram > 0);
-  if ((!m15Aligned || opposite(s15) < -25) && !pullbackReversal) return null;
+  if (!m15Aligned || opposite(s15) < -25) return null;
   if (opposite(s5) < -40) return null;
 
   const atr15 = frames["15M"].atr14, atr5 = frames["5M"].atr14;
@@ -183,14 +179,13 @@ function diagnoseCandidate(frames: Record<Timeframe, Indicators>, quote: {bid:nu
   const h1Score=scoreTimeframe(h1), h4Score=scoreTimeframe(h4), m15Score=scoreTimeframe(m15), m5Score=scoreTimeframe(m5);
   const side:"BUY"|"SELL"| "WAIT" = h1.ema20>h1.ema50?"BUY":h1.ema20<h1.ema50?"SELL":"WAIT";
   if(side==="WAIT") return "NO_1H_DIRECTION: 1H EMA20 and EMA50 are flat/equal; no directional bias.";
+  const timeframeReason=timeframeConfirmationReason(side,frames);
+  if(timeframeReason) return "TIMEFRAME_CONFIRMATION: "+timeframeReason;
   if((side==="BUY"&&h1Score<12)||(side==="SELL"&&h1Score>-12)) return "WEAK_1H_BIAS: 1H EMA structure and directional momentum do not agree strongly enough for "+side+" (score "+h1Score+").";
   const opposite=(score:number)=>side==="BUY"?score:-score;
   if(opposite(h4Score)<-30) return "4H_CONFLICT: 4H strongly opposes the 1H "+side+" bias (score "+h4Score+").";
   const aligned=side==="BUY"?m15.ema20>=m15.ema50:m15.ema20<=m15.ema50;
-  const pullbackReversal=opposite(m15Score)<-25&&(side==="SELL"
-    ?price<m15.ema50&&m5.close<m5.ema20&&m5.macdHistogram<0
-    :price>m15.ema50&&m5.close>m5.ema20&&m5.macdHistogram>0);
-  if((!aligned||opposite(m15Score)<-25)&&!pullbackReversal) return "15M_SETUP_PENDING: 1H "+side+" bias exists, but 15M structure/pullback has not met the entry rule (15M score "+m15Score+").";
+  if(!aligned||opposite(m15Score)<-25) return "15M_SETUP_PENDING: 1H "+side+" bias exists, but 15M structure/momentum has not confirmed (15M score "+m15Score+").";
   if(opposite(m5Score)<-40) return "5M_ENTRY_CONFLICT: 5M strongly opposes the "+side+" bias (score "+m5Score+").";
   if(!finite(m15.atr14)||!finite(m5.atr14)) return "ATR_INVALID: required volatility data is missing.";
   if(Math.abs(price-m15.close)>m15.atr14*.75) return "ENTRY_TOO_EXTENDED: current quote is more than 0.75 of 15M ATR from the reference close.";

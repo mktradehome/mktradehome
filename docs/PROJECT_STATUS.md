@@ -778,3 +778,11 @@ Last verified: 2026-11-21 16:24 UTC
 - Rechecked the five-minute `mktradehome-market-monitor` cron: active and scheduled every five minutes. The latest recorded run at 00:45 UTC succeeded before the v70 deployment; the first post-v70 scheduled invocation still needs log verification.
 - Rechecked the trade queue: no rows remain in `approved` or `executing` status. The Real bridge remains v16 with `enabled() === false`; direct Exness order routing remains Demo-only.
 - Trading remains paused. Do not approve candidates or re-enable EA execution until a post-deployment scan is verified and the MT5 terminal's local Algo Trading switch is checked.
+
+
+### Post-deployment monitor verification — 00:50 UTC
+
+- First scheduled post-v70 invocation completed at 00:50:03 UTC with HTTP 200 and runtime version 70. The scan produced no candidate IDs and no trade approvals.
+- BTCUSD was correctly blocked: 4H was SELL, 1H was WAIT, while 15M and 5M were BUY. The reason was `TIMEFRAME_CONFIRMATION`; no directional trade was created from that disagreement.
+- EURUSD, XAUUSD, and USDJPY were held at WAIT because their quotes/market-open state were not confirmed. No stale quote was used to create an entry.
+- This verifies the deployed monitor is applying the stricter shared rule. It does not establish profitability; the next validation is the read-only Live Engine Historical Backtest and then extended Demo observation with execution kept disabled.

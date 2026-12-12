@@ -14,7 +14,7 @@ jobs:
   historical-range:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe documented historical OHLC range for each market
+      - name: Inspect documented historical OHLC range response
         shell: bash
         run: |
           set -euo pipefail
@@ -22,16 +22,26 @@ jobs:
           to="2026-11-26T06:00:00Z"
           for symbol in BTCUSD EURUSD USDJPY XAUUSD; do
             echo "Checking $symbol 5M $from to $to"
-            curl --fail --silent --show-error --retry 2 --get "https://biquote.io/api/$symbol/ohlc" \
+            status=$(curl --silent --show-error --retry 2 --get "https://biquote.io/api/$symbol/ohlc" \
               --data-urlencode "interval=5m" \
               --data-urlencode "from=$from" \
               --data-urlencode "to=$to" \
               --data-urlencode "limit=1000" \
-              -o "/tmp/$symbol.json"
+              -o "/tmp/$symbol.json" -w "%{http_code}")
+            echo "HTTP $status"
+            if [ "$status" != "200" ]; then
+              head -c 2000 "/tmp/$symbol.json" || true
+              echo
+              exit 1
+            fi
             jq -e --arg symbol "$symbol" --arg from "$from" --arg to "$to" '
               (.symbol | ascii_upcase) == $symbol and
               (.bars | type == "array" and length > 0) and
               all(.bars[]; .isOpen == false and .openTime >= $from and .openTime < $to)
-            ' "/tmp/$symbol.json" >/dev/null
+            ' "/tmp/$symbol.json" >/dev/null || {
+              echo "Unexpected response shape or no completed candles:"
+              head -c 3000 "/tmp/$symbol.json"
+              exit 1
+            }
             jq -r '"\(.symbol): \(.bars | length) completed bars; first=\(.bars[-1].openTime); last=\(.bars[0].openTime)"' "/tmp/$symbol.json"
           done

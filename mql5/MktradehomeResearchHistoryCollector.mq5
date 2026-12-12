@@ -78,7 +78,8 @@ void CollectFrame(const int symbolIndex, const int frameIndex)
    string canonicalSymbol = CanonicalSymbol(brokerSymbol);
    if(canonicalSymbol == "") return;
 
-   datetime now = TimeCurrent();\n   int serverUtcOffsetSeconds = (int)(TimeCurrent() - TimeGMT());
+   datetime now = TimeCurrent();
+   int serverUtcOffsetSeconds = (int)(TimeCurrent() - TimeGMT());
    datetime fromTime;
    if(LastUploaded[symbolIndex][frameIndex] > 0)
       fromTime = LastUploaded[symbolIndex][frameIndex] + 1;

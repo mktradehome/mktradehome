@@ -1,7 +1,7 @@
 export type ConfirmedTradeSide = "BUY" | "SELL";
 
 export interface TimeframeSignalEvidence { signal?: string; }
-export type TimeframeSignalSet = Record<"4H" | "1H" | "15M" | "5M", TimeframeSignalEvidence>;
+export type TimeframeSignalSet = Partial<Record<"4H" | "1H" | "15M" | "5M", TimeframeSignalEvidence>>;
 
 /** Shared strategy contract for candidate generation and approval validation. */
 export function timeframeConfirmationReason(side: ConfirmedTradeSide, frames: TimeframeSignalSet): string | null {

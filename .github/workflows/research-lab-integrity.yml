@@ -1,0 +1,27 @@
+name: Research Lab Integrity Tests
+
+on:
+  push:
+    paths:
+      - "supabase/functions/research-lab/**"
+      - ".github/workflows/research-lab-integrity.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/research-lab/**"
+      - ".github/workflows/research-lab-integrity.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check
+        run: deno check supabase/functions/research-lab/*.ts
+      - name: Unit tests
+        run: deno test supabase/functions/research-lab/*test.ts

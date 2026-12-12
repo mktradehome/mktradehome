@@ -21,8 +21,8 @@ jobs:
           for symbol in BTCUSD EURUSD USDJPY XAUUSD; do
             for window in known gap; do
               if [ "$window" = "known" ]; then
-                from="2026-12-12T00:00:00Z"
-                to="2026-12-12T01:00:00Z"
+                from="2026-12-11T03:00:00Z"
+                to="2026-12-11T04:00:00Z"
                 require_bars="yes"
               else
                 from="2026-11-26T00:00:00Z"

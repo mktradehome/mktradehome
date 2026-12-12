@@ -62,3 +62,11 @@ Before any strategy backtest uses these candles:
 ## Decision
 
 **Terminal-tested and data-ingest verified for isolated demo research.** Cross-source checks confirm timestamp overlap but also reveal material feed-specific differences. The dataset is suitable for continued source-aware research and test-harness development, not yet for a robust long-horizon profitability conclusion. No production signal rules, Approval Centre settings, real-account state, or execution permissions were changed.
+
+
+## Follow-up cadence-gap test
+
+- Recomputed consecutive-candle intervals independently for each MT5 symbol/timeframe. Repeated 10-minute FX M5 intervals from 21:55 to 22:05 UTC and XAUUSD H1 intervals from 21:00 to 23:00 UTC align with recurring daily session breaks in this sample; retain them as closed-session gaps, not missing candles.
+- A separate 10-minute interval from 19:15 to 19:25 UTC occurred across EURUSD, USDJPY and XAUUSD M5 on 2026-12-08, suggesting a shared collector/terminal interruption or missing upload rather than a market-wide closure. It remains unexplained and must be flagged.
+- BTCUSD M5 also had isolated 10-minute intervals on 2026-12-06 07:15–07:25 UTC and 2026-12-08 19:15–19:25 UTC. The latter overlaps the multi-market interval above. These remain unresolved; do not fill them.
+- The cadence check therefore distinguishes recurring scheduled session breaks from isolated/unexplained interruptions, but does not yet certify full continuity. Historical tests must reject or explicitly segment intervals with unresolved gaps.

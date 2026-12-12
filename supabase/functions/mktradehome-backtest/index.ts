@@ -25,26 +25,45 @@ function parseBars(raw:any,period:number):Bar[]{
   }).filter((x:Bar)=>[x.open,x.high,x.low,x.close,x.time].every(Number.isFinite)&&x.open>0&&x.high>=x.low&&x.high>=Math.max(x.open,x.close)&&x.low<=Math.min(x.open,x.close))
    .sort((a:Bar,b:Bar)=>a.time-b.time).filter((x:Bar,i:number,a:Bar[])=>i===0||x.time>a[i-1].time);
 }
-async function loadHistory(symbol:string,interval:string,period:number,days:number):Promise<Bar[]>{
-  const start=Date.now()-days*86400000; let end=Date.now()+60000;
-  let all:Bar[]=[]; let pages=0;
-  while(end>start&&pages<16){
-    const from=new Date(start).toISOString(),to=new Date(end).toISOString();
-    const url=`https://biquote.io/api/${symbol}/ohlc?interval=${interval}&limit=1000&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
-    const res=await fetch(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(18000)});
-    if(!res.ok)throw new Error(`${symbol} ${interval} history HTTP ${res.status}`);
-    const data=await res.json(); const batch=parseBars(data,period);
-    if(!batch.length)break;
-    all.push(...batch); pages++;
-    const oldest=batch[0].time;
-    if(oldest<=start||batch.length<2)break;
-    const next=oldest-1;
-    if(next>=end)break;
-    end=next;
-  }
-  const unique=new Map<number,Bar>();
-  for(const b of all)if(b.time>=start&&b.time<Date.now())unique.set(b.time,b);
-  return [...unique.values()].sort((a,b)=>a.time-b.time);
+function getServiceKey(){
+ const legacy=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ if(legacy)return legacy;
+ const keys=Deno.env.get("SUPABASE_SECRET_KEYS");
+ if(keys){try{return JSON.parse(keys).default||"";}catch{}}
+ return "";
+}
+async function loadArchivedHistory(symbol:string,frame:{key:string;interval:string;ms:number},days:number):Promise<Bar[]>{
+ const base=Deno.env.get("SUPABASE_URL"),key=getServiceKey();
+ if(!base||!key)throw new Error("Historical archive database configuration is missing.");
+ const requestedStart=Date.now()-days*86400000;
+ const from=new Date(requestedStart-60*14400000).toISOString();
+ const endpoint=new URL(base.replace(/\/$/,"")+"/rest/v1/market_candle_archive");
+ endpoint.searchParams.set("select","candle_time,open,high,low,close");
+ endpoint.searchParams.set("symbol","eq."+symbol);
+ endpoint.searchParams.set("timeframe","eq."+frame.key);
+ endpoint.searchParams.set("candle_time","gte."+from);
+ endpoint.searchParams.set("order","candle_time.asc");
+ const headers:Record<string,string>={apikey:key,"Range-Unit":"items",Prefer:"count=exact"};
+ if(!key.startsWith("sb_secret_"))headers.Authorization="Bearer "+key;
+ const all:any[]=[];let offset=0;
+ for(let page=0;page<40;page++){
+  const r=await fetch(endpoint.toString(),{headers:{...headers,Range:offset+"-"+(offset+999)},signal:AbortSignal.timeout(20000)});
+  if(!r.ok)throw new Error(symbol+" "+frame.key+" archive HTTP "+r.status+": "+(await r.text()).slice(0,300));
+  const batch=await r.json();
+  if(!Array.isArray(batch))throw new Error("Archive returned an invalid row list for "+symbol+" "+frame.key+".");
+  all.push(...batch);
+  if(batch.length<1000)break;
+  offset+=batch.length;
+ }
+ const unique=new Map<number,Bar>();
+ for(const row of all){
+  const time=Date.parse(row.candle_time);
+  const bar={open:Number(row.open),high:Number(row.high),low:Number(row.low),close:Number(row.close),time};
+  if(![bar.open,bar.high,bar.low,bar.close,bar.time].every(Number.isFinite))continue;
+  if(bar.open<=0||bar.high<bar.low||bar.high<Math.max(bar.open,bar.close)||bar.low>Math.min(bar.open,bar.close))continue;
+  unique.set(time,bar);
+ }
+ return [...unique.values()].sort((a,b)=>a.time-b.time);
 }
 function stats(trades:any[]){
   const n=trades.length,w=trades.filter(x=>x.r>0),l=trades.filter(x=>x.r<0);
@@ -61,7 +80,7 @@ function stats(trades:any[]){
     tp1HitPct:n?+(trades.filter(x=>x.exit==="TP1").length/n*100).toFixed(1):0,
   };
 }
-function runOne(symbol:string,data:Record<string,Bar[]>){
+function runOne(symbol:string,data:Record<string,Bar[]>,evaluationStart:number){
   const m15=data["15M"],m5=data["5M"],h1=data["1H"],h4=data["4H"];
   const allTrades:any[]=[];let i=0,signals=0,notEnough=0,openAtEndCount=0;
   const latest=(bars:Bar[],at:number,period:number)=>{
@@ -71,6 +90,7 @@ function runOne(symbol:string,data:Record<string,Bar[]>){
   };
   while(i<m15.length-1){
     const entryBar=m15[i],at=entryBar.time+900000;
+    if(at<evaluationStart){i++;continue;}
     const bars4=latest(h4,at,14400000),bars1=latest(h1,at,3600000);
     const bars15=latest(m15,at,900000),bars5=latest(m5,at,300000);
     if([bars4,bars1,bars15,bars5].some(b=>b.length<60)){notEnough++;i++;continue;}
@@ -110,20 +130,27 @@ Deno.serve(async(req:Request)=>{
     const body=await req.json().catch(()=>({}));
     const days=Math.min(30,Math.max(7,Number(body.days)||14));
     const results=await Promise.all(symbols.map(async symbol=>{
-      const loaded=await Promise.all(frames.map(async f=>[f.key,await loadHistory(symbol,f.interval,f.ms,days)] as const));
+      const loaded=await Promise.all(frames.map(async f=>[f.key,await loadArchivedHistory(symbol,f,days)] as const));
       const data=Object.fromEntries(loaded) as Record<string,Bar[]>;
       const counts=Object.values(data).map(x=>x.length);
-      if(counts.some(x=>x<60))return {symbol,error:"Not enough historical data across all four timeframes.",bars:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,v.length]))};
-      const result=runOne(symbol,data);
-      const oldest=Math.max(...Object.values(data).map(v=>v[0]?.time||0));
-      const newest=Math.min(...Object.values(data).map(v=>v.at(-1)?.time||0));
-      return {...result,actualCoverageStart:new Date(oldest).toISOString(),actualCoverageEnd:new Date(newest).toISOString()};
+      if(counts.some(x=>x<60))return {symbol,error:"Not enough archived historical data across all four timeframes.",bars:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,v.length]))};
+      const requestedStart=Date.now()-days*86400000;
+      const warmupReadyAt=Math.max(...frames.map(f=>(data[f.key]?.[0]?.time||0)+60*f.ms));
+      const evaluationStart=Math.max(requestedStart,warmupReadyAt);
+      const result=runOne(symbol,data,evaluationStart);
+      const newest=Math.min(...frames.map(f=>(data[f.key]?.at(-1)?.time||0)+f.ms));
+      const coverageDays=Math.max(0,(newest-evaluationStart)/86400000);
+      const coverageComplete=evaluationStart<=requestedStart&&newest>=Date.now()-14400000;
+      const coverageWarnings:string[]=[];
+      if(evaluationStart>requestedStart)coverageWarnings.push("Archived data did not provide the full requested period plus 60-bar warm-up; results begin later.");
+      if(newest<Date.now()-14400000)coverageWarnings.push("The newest common archived candle is over four hours old; check market session and archive freshness.");
+      return {...result,requestedCoverageStart:new Date(requestedStart).toISOString(),actualCoverageStart:new Date(evaluationStart).toISOString(),actualCoverageEnd:new Date(newest).toISOString(),coverageDays:+coverageDays.toFixed(2),coverageComplete,coverageWarnings,dataSource:"Mktradehome market_candle_archive (originally collected from BiQuote rolling candles)"};
     }));
     return reply({
       success:true,engine:"mktradehome-technical-engine",engineVersion:"1.0.0",
-      testMode:"historical OHLC replay only — no orders, approvals, alerts or database writes",
+      testMode:"archived OHLC replay only — no orders, approvals, alerts or database writes",
       requestedDays:days,generatedAt:new Date().toISOString(),
-      assumptions:["Signals are evaluated only after a 15M candle closes using the same shared indicator and candidate builder as the live monitor.", "4H, 1H and 15M must explicitly confirm the same direction; 5M may confirm or remain WAIT but may not oppose.","Entry is the 15M close; simulation begins on the next 15M candle.","The full position exits at TP1 (2R), matching the MT5 approval queue; TP2 is reference-only.","If stop and a target are both touched in one candle, stop is assumed first.","If TP1 and TP2 occur in the same candle, only TP1 is credited (conservative).","Trades still open at the end of available history are counted separately and excluded from performance metrics.","OHLC history is mid-price only; spread, commission, swap, slippage and broker execution differences are not included.","Quality score is not treated as win probability."],
+      assumptions:["Signals are evaluated only after a 15M candle closes using the same shared indicator and candidate builder as the live monitor.", "4H, 1H and 15M must explicitly confirm the same direction; 5M may confirm or remain WAIT but may not oppose.","Entry is the 15M close; simulation begins on the next 15M candle.","The full position exits at TP1 (2R), matching the MT5 approval queue; TP2 is reference-only.","If stop and a target are both touched in one candle, stop is assumed first.","If TP1 and TP2 occur in the same candle, only TP1 is credited (conservative).","Trades still open at the end of available history are counted separately and excluded from performance metrics.","Archived OHLC history is mid-price only; spread, commission, swap, slippage and broker execution differences are not included.","Only periods with stored archived candles and sufficient indicator warm-up are evaluated; actual coverage and incomplete periods are reported per market.","Quality score is not treated as win probability."],
       results
     });
   }catch(e){return reply({error:e instanceof Error?e.message:"Backtest failed safely."},500);}

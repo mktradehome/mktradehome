@@ -753,3 +753,16 @@ Last verified: 2026-11-21 16:24 UTC
 - Security recheck found broader table grants than intended. Corrected them: revoked all table privileges from `anon` and `authenticated`, then granted authenticated users SELECT only. Verified the only remaining authenticated table grant is SELECT and the only RLS policy is SELECT. Edge Function service-role writes remain separate.
 - This panel has been committed to the repository. Public-site deployment/cache propagation has not yet been independently confirmed.
 - Real-account entry lock remains active. This is not authorization or evidence of readiness for live trading.
+
+
+## 2026-12-12 — Strict multi-timeframe signal safety repair
+
+- Merged PR #14 (`Require explicit multi-timeframe confirmation before candidates and approvals`). GitHub Actions run #330 passed the TypeScript checks, dashboard syntax checks, existing regression suites, approval-proof tests, and the new shared timeframe-confirmation tests.
+- Added one shared strategy contract for live candidate generation, server-side approval validation, and historical backtesting: 4H, 1H, and 15M categorical signals must all match BUY/SELL; 5M may match or remain WAIT, but may not oppose or be missing. The permissive 15M pullback exception was removed from candidate and approval paths.
+- Added regression coverage that rejects the historical XAUUSD SELL and EURUSD SELL examples whose four timeframe labels were WAIT.
+- Versioned the historical backtest source in the repository and wired it to the same timeframe contract. Its result model still excludes spread, commission, swap, and slippage; it must not be treated as proof of profitability until costs and longer, out-of-sample coverage are addressed.
+- Deployed Supabase Edge Functions: `market-monitor` v69, `create-mt5-approval` v24, `create-mt5-real-approval` v6, and `mktradehome-backtest` v4. The monitor only creates unapproved candidate records; the approval functions now enforce the shared timeframe contract.
+- Rechecked `mt5-real-bridge` v16: its server-side new-entry lock remains hardcoded `false`. The direct Exness order function remains Demo-only. No Real execution lock was changed.
+- Expired three stale approval rows (one Demo and two Real) whose expiry timestamps had passed. A subsequent query returned no rows with status `approved` or `executing`. No trade was opened or closed by this repair.
+- User confirmed both accounts show no open positions and balances are as expected. The latest stored snapshots are not equally fresh, so they are not a substitute for a current MT5 check.
+- Trading remains paused. The MT5 terminal's local Algo Trading / EA execution switch has not been independently verified in this repair session; do not approve any candidate or re-enable execution until that switch and the deployed end-to-end flow are checked.

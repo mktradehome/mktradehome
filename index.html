@@ -1657,30 +1657,18 @@ return;
 
 const target=isReal?"real":"demo";
 const targetAccount=isReal?"224224761 · Exness-MT5Real30":MT5_ACCOUNT+" · "+MT5_SERVER;
-const approvalSummary =
-"CONFIRM EXNESS "+(isReal?"REAL":"DEMO")+" TRADE APPROVAL
+const approvalSummary = `CONFIRM EXNESS ${isReal?"REAL":"DEMO"} TRADE APPROVAL
 
-"+
-"Account: "+targetAccount+"
-"+
-"Market: "+market.name+"\
-"+
-"Direction: "+a.overall+"\
-"+
-"Entry: "+formatPrice(a.entry)+"\
-"+
-"Stop Loss: "+formatPrice(a.sl)+"\
-"+
-"Take Profit 1 (sent to MT5): "+formatPrice(a.tp1)+"\
-"+
-"Take Profit 2 (reference only): "+formatPrice(a.tp2)+"\
-"+
-"Lot size: 0.01\
-\
-"+
-(a.analysisMode==="MKTRADEHOME"?"IMPORTANT: This uses independent technical rules and is not a guarantee.\
-\
-":"")+"Only choose OK if you approve this exact setup.";
+Account: ${targetAccount}
+Market: ${market.name}
+Direction: ${a.overall}
+Entry: ${formatPrice(a.entry)}
+Stop Loss: ${formatPrice(a.sl)}
+Take Profit 1 (sent to MT5): ${formatPrice(a.tp1)}
+Take Profit 2 (reference only): ${formatPrice(a.tp2)}
+Lot size: 0.01
+
+${a.analysisMode==="MKTRADEHOME"?"IMPORTANT: This uses independent technical rules and is not a guarantee.\n\n":""}Only choose OK if you approve this exact setup.`;
 if(!window.confirm(approvalSummary)){
 showMessage("approvalStatus","Approval cancelled. No trade approval was sent.");
 return;

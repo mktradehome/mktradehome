@@ -33,6 +33,13 @@ Deno.test("oscillating low-efficiency market is classified as a range", () => {
   assert(result.status === "READY" && result.regime === "RANGE", "expected RANGE");
 });
 
+Deno.test("higher recent range is classified as volatility expansion", () => {
+  const closes = Array.from({ length: 140 }, (_, i) => 100 + Math.sin(i * Math.PI / 2) * 0.1);
+  const ranges = closes.map((_, i) => i < 120 ? 0.1 : 2.0);
+  const result = classifyMarketRegime(makeCandles(closes, ranges));
+  assert(result.status === "READY" && result.regime === "VOL_EXPANSION", "expected VOL_EXPANSION");
+});
+
 Deno.test("duplicate or out-of-order timestamps are rejected", () => {
   const candles = makeCandles(Array.from({ length: 140 }, (_, i) => 100 + i * 0.1));
   candles[100].time = candles[99].time;

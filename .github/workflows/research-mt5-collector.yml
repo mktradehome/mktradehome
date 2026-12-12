@@ -31,3 +31,15 @@ jobs:
         shell: bash
         run: |
           ! grep -E 'OrderSend|OrderModify|OrderDelete|PositionClose|CTrade' mql5/MktradehomeResearchHistoryCollector.mq5
+
+      - name: Verify deployed ingest endpoint rejects an invalid secret
+        shell: bash
+        run: |
+          status=$(curl --silent --show-error --request POST \
+            --header "Content-Type: application/json" \
+            --header "x-bridge-secret: invalid-test-secret" \
+            --data '{}' \
+            --output /tmp/collector-auth.json \
+            --write-out "%{http_code}" \
+            "https://pjwqyveitncygamaaybi.supabase.co/functions/v1/research-mt5-candle-ingest")
+          test "$status" = "401"

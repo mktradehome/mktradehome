@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { candidateValidationReason } from "./candidate-geometry.ts";
+import { timeframeConfirmationReason } from "../_shared/timeframe-confirmation.ts";
 import { classifyValidatedSignal } from "./signal-classification.ts";
 export type Side = "BUY" | "SELL" | "WAIT";
 export type Timeframe = "5M" | "15M" | "1H" | "4H";
@@ -132,7 +133,8 @@ export function buildCandidate(
   // 15M must show compatible structure; 5M is an entry-timing veto only when strongly opposed.
   const side: "BUY" | "SELL" | "WAIT" = frames["1H"].ema20 > frames["1H"].ema50 ? "BUY" :
     frames["1H"].ema20 < frames["1H"].ema50 ? "SELL" : "WAIT";
-  if (side === "WAIT" || Math.abs(scoreTimeframe(frames["1H"])) < 12 ||
+  if (side === "WAIT" || timeframeConfirmationReason(side, frames) !== null ||
+      Math.abs(scoreTimeframe(frames["1H"])) < 12 ||
       (side === "BUY" && scoreTimeframe(frames["1H"]) < 12) ||
       (side === "SELL" && scoreTimeframe(frames["1H"]) > -12)) return null;
 

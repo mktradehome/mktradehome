@@ -45,11 +45,11 @@ export function validateCollectorPayload(
     return { ok: false, error: "Only the configured Exness demo server is accepted." };
   }
   const brokerSymbol = body.brokerSymbol;
-  if (typeof brokerSymbol !== "string" || !(brokerSymbol in SYMBOL_MAP)) {
+  if (typeof brokerSymbol !== "string" || !Object.prototype.hasOwnProperty.call(SYMBOL_MAP, brokerSymbol)) {
     return { ok: false, error: "Unsupported broker symbol." };
   }
   const timeframe = body.timeframe;
-  if (typeof timeframe !== "string" || !(timeframe in PERIOD_SECONDS)) {
+  if (typeof timeframe !== "string" || !Object.prototype.hasOwnProperty.call(PERIOD_SECONDS, timeframe)) {
     return { ok: false, error: "Unsupported timeframe." };
   }
   const collectorVersion = body.collectorVersion;

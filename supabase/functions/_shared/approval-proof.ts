@@ -1,3 +1,5 @@
+import { timeframeConfirmationReason } from "./timeframe-confirmation.ts";
+
 export type ProofSide = "BUY" | "SELL";
 export interface ProofFrame {
   close:number; ema20:number; ema20Previous:number; ema50:number;
@@ -46,6 +48,8 @@ export function validateIndependentCandidateProof(candidate:SavedCandidate,proof
     return {valid:false,reason:"Saved quote evidence is stale or invalid."};
   }
   const h4=frames["4H"],h1=frames["1H"],m15=frames["15M"],m5=frames["5M"];
+  const confirmationReason=timeframeConfirmationReason(side,frames);
+  if(confirmationReason)return {valid:false,reason:confirmationReason};
   const s4=scoreFrame(h4),s1=scoreFrame(h1),s15=scoreFrame(m15),s5=scoreFrame(m5);
   const opposite=(score:number)=>side==="BUY"?score:-score;
   const h1Direction=side==="BUY"?h1.ema20>h1.ema50&&s1>=12:h1.ema20<h1.ema50&&s1<=-12;

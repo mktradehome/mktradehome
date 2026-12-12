@@ -1,4 +1,5 @@
 import { timeframeConfirmationReason } from "./timeframe-confirmation.ts";
+import { scoreTimeframe } from "./technical-engine.ts";
 
 export type ProofSide = "BUY" | "SELL";
 export interface ProofFrame {
@@ -16,18 +17,8 @@ export interface SavedCandidate {
   signal:string; entry_price:number; stop_loss:number; take_profit_1:number; take_profit_2:number;
 }
 export interface ProofValidation { valid:boolean; reason:string; }
+const finite=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n);
 
-const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
-const finite=(n:unknown)=>typeof n==="number"&&Number.isFinite(n);
-function scoreFrame(f:ProofFrame):number{
-  const atr=Math.max(f.atr14,Number.EPSILON);
-  const priceVsEma=clamp((f.close-f.ema20)/atr*24,-24,24);
-  const emaAlignment=clamp((f.ema20-f.ema50)/atr*28,-28,28);
-  const emaSlope=clamp((f.ema20-f.ema20Previous)/atr*160,-16,16);
-  const rsiMomentum=clamp((f.rsi14-50)*0.65,-13,13);
-  const macdMomentum=clamp(f.macdHistogram/atr*100,-12,12);
-  return Math.round(clamp(priceVsEma+emaAlignment+emaSlope+rsiMomentum+macdMomentum,-100,100));
-}
 export function validateIndependentCandidateProof(candidate:SavedCandidate,proof:IndependentProof,maxQuoteAgeSeconds=30):ProofValidation{
   const side=String(candidate.signal||"").toUpperCase();
   if(side!=="BUY"&&side!=="SELL")return {valid:false,reason:"Unsupported candidate direction."};
@@ -50,7 +41,7 @@ export function validateIndependentCandidateProof(candidate:SavedCandidate,proof
   const h4=frames["4H"],h1=frames["1H"],m15=frames["15M"],m5=frames["5M"];
   const confirmationReason=timeframeConfirmationReason(side,frames);
   if(confirmationReason)return {valid:false,reason:confirmationReason};
-  const s4=scoreFrame(h4),s1=scoreFrame(h1),s15=scoreFrame(m15),s5=scoreFrame(m5);
+  const s4=scoreTimeframe(h4),s1=scoreTimeframe(h1),s15=scoreTimeframe(m15),s5=scoreTimeframe(m5);
   const opposite=(score:number)=>side==="BUY"?score:-score;
   const h1Direction=side==="BUY"?h1.ema20>h1.ema50&&s1>=12:h1.ema20<h1.ema50&&s1<=-12;
   if(!h1Direction)return {valid:false,reason:"1H direction or momentum does not meet the engine rule."};

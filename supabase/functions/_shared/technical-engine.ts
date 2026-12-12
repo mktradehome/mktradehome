@@ -1,3 +1,5 @@
+import { timeframeConfirmationReason } from "./timeframe-confirmation.ts";
+
 export type Side = "BUY" | "SELL" | "WAIT";
 export type Timeframe = "5M" | "15M" | "1H" | "4H";
 
@@ -116,35 +118,59 @@ export function analyseTimeframe(candles: Candle[], timeframe: Timeframe, now = 
     reason: signal === "BUY" ? "EMA trend, RSI and MACD agree bullishly" :
       signal === "SELL" ? "EMA trend, RSI and MACD agree bearishly" : "Indicators are mixed or momentum is not confirmed" };
 }
+export interface ScoreFrameInput {
+  close:number; ema20:number; ema20Previous:number; ema50:number;
+  rsi14:number; macdHistogram:number; atr14:number;
+}
+const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
+export function scoreTimeframe(f:ScoreFrameInput):number {
+  const atrValue=Math.max(f.atr14,Number.EPSILON);
+  const priceVsEma=clamp((f.close-f.ema20)/atrValue*24,-24,24);
+  const emaAlignment=clamp((f.ema20-f.ema50)/atrValue*28,-28,28);
+  const emaSlope=clamp((f.ema20-f.ema20Previous)/atrValue*160,-16,16);
+  const rsiMomentum=clamp((f.rsi14-50)*0.65,-13,13);
+  const macdMomentum=clamp(f.macdHistogram/atrValue*100,-12,12);
+  return Math.round(clamp(priceVsEma+emaAlignment+emaSlope+rsiMomentum+macdMomentum,-100,100));
+}
 export function buildCandidate(
   frames: Record<Timeframe, Indicators>,
   quote: { bid:number; ask:number; stale:boolean; marketState:string; quoteAgeSeconds:number },
 ): Candidate | null {
-  const price = (quote.bid + quote.ask) / 2;
-  if (!finite(quote.bid) || !finite(quote.ask) || quote.ask < quote.bid ||
-      quote.stale !== false || quote.marketState.toLowerCase() !== "open" ||
-      !Number.isFinite(quote.quoteAgeSeconds) || quote.quoteAgeSeconds < 0 || quote.quoteAgeSeconds > 30) return null;
-  const side = frames["4H"].signal;
-  if (side === "WAIT" || frames["1H"].signal !== side || frames["15M"].signal !== side ||
-      (frames["5M"].signal !== side && frames["5M"].signal !== "WAIT")) return null;
-  const atr15 = frames["15M"].atr14, atr5 = frames["5M"].atr14;
-  if (!finite(atr15) || !finite(atr5)) return null;
-  if (Math.abs(price - frames["15M"].close) > atr15 * 0.75) return null;
-  const spread = quote.ask - quote.bid;
-  const riskDistance = Math.max(atr15 * 1.5, atr5 * 2, spread * 2.5);
-  if (!finite(riskDistance) || riskDistance >= price) return null;
-  const stopLoss = side === "BUY" ? price-riskDistance : price+riskDistance;
-  const takeProfit1 = side === "BUY" ? price+2*riskDistance : price-2*riskDistance;
-  const takeProfit2 = side === "BUY" ? price+3*riskDistance : price-3*riskDistance;
-  const risk = side === "BUY" ? price-stopLoss : stopLoss-price;
-  const reward1 = side === "BUY" ? takeProfit1-price : price-takeProfit1;
-  const reward2 = side === "BUY" ? takeProfit2-price : price-takeProfit2;
-  if (!(risk > 0 && reward1 >= 2*risk && reward2 >= 3*risk)) return null;
-  const aligned = [frames["4H"],frames["1H"],frames["15M"]].filter(f=>f.signal===side).length;
-  const lowerBonus = frames["5M"].signal===side ? 10 : 0;
-  return { signal:side, entry:price, stopLoss, takeProfit1, takeProfit2, riskDistance,
-    qualityScore:Math.min(90,70+aligned*5+lowerBonus),
-    explanation:"Rules passed: 4H/1H/15M alignment, 5M non-conflict, EMA20/50, RSI14, MACD, fresh quotes and ATR-based 1:2/1:3 targets. Quality score is not a win probability." };
+  const price=(quote.bid+quote.ask)/2;
+  if(!finite(quote.bid)||!finite(quote.ask)||quote.ask<quote.bid||
+     quote.stale!==false||quote.marketState.toLowerCase()!=="open"||
+     !Number.isFinite(quote.quoteAgeSeconds)||quote.quoteAgeSeconds<0||quote.quoteAgeSeconds>30)return null;
+  const side: "BUY"|"SELL"|"WAIT" = frames["1H"].ema20>frames["1H"].ema50?"BUY":
+    frames["1H"].ema20<frames["1H"].ema50?"SELL":"WAIT";
+  if(side==="WAIT"||timeframeConfirmationReason(side,frames)!==null)return null;
+  const s1=scoreTimeframe(frames["1H"]),s4=scoreTimeframe(frames["4H"]);
+  const s15=scoreTimeframe(frames["15M"]),s5=scoreTimeframe(frames["5M"]);
+  if(Math.abs(s1)<12||(side==="BUY"&&s1<12)||(side==="SELL"&&s1>-12))return null;
+  const opposite=(score:number)=>side==="BUY"?score:-score;
+  if(opposite(s4)<-30)return null;
+  const m15=frames["15M"];
+  const m15Aligned=side==="BUY"?m15.ema20>=m15.ema50:m15.ema20<=m15.ema50;
+  if(!m15Aligned||opposite(s15)<-25)return null;
+  if(opposite(s5)<-40)return null;
+  const atr15=m15.atr14,atr5=frames["5M"].atr14;
+  if(!finite(atr15)||!finite(atr5)||Math.abs(price-m15.close)>atr15*0.75)return null;
+  const spread=quote.ask-quote.bid;
+  const riskDistance=Math.max(atr15*1.5,atr5*2,spread*2.5);
+  if(!finite(riskDistance)||riskDistance>=price)return null;
+  const stopLoss=side==="BUY"?price-riskDistance:price+riskDistance;
+  const takeProfit1=side==="BUY"?price+2*riskDistance:price-2*riskDistance;
+  const takeProfit2=side==="BUY"?price+3*riskDistance:price-3*riskDistance;
+  const risk=side==="BUY"?price-stopLoss:stopLoss-price;
+  const reward1=side==="BUY"?takeProfit1-price:price-takeProfit1;
+  const reward2=side==="BUY"?takeProfit2-price:price-takeProfit2;
+  const tolerance=Math.max(1,Math.abs(price))*1e-10;
+  if(!(risk>0&&reward1+tolerance>=2*risk&&reward2+tolerance>=3*risk))return null;
+  const aligned=[frames["4H"],frames["1H"],frames["15M"]].filter(f=>
+    side==="BUY"?f.ema20>=f.ema50:f.ema20<=f.ema50).length;
+  const lowerBonus=opposite(s5)>=0?5:0;
+  return {signal:side,entry:price,stopLoss,takeProfit1,takeProfit2,riskDistance,
+    qualityScore:Math.min(90,65+aligned*5+lowerBonus),
+    explanation:"Rules passed: 4H/1H/15M directional confirmation, 1H score gate, 4H/15M/5M conflict limits, fresh quote and ATR/spread-based 1:2/1:3 targets. Quality score is not a win probability."};
 }
 export function validateCandidate(c: Candidate): boolean {
   const nums=[c.entry,c.stopLoss,c.takeProfit1,c.takeProfit2,c.riskDistance];
@@ -152,7 +178,8 @@ export function validateCandidate(c: Candidate): boolean {
   const risk=c.signal==="BUY"?c.entry-c.stopLoss:c.stopLoss-c.entry;
   const r1=c.signal==="BUY"?c.takeProfit1-c.entry:c.entry-c.takeProfit1;
   const r2=c.signal==="BUY"?c.takeProfit2-c.entry:c.entry-c.takeProfit2;
-  return risk>0 && r1>=2*risk && r2>=3*risk &&
+  const tolerance=Math.max(1,Math.abs(c.entry))*1e-10;
+  return risk>0 && r1+tolerance>=2*risk && r2+tolerance>=3*risk &&
     (c.signal==="BUY" ? c.stopLoss<c.entry&&c.takeProfit1>c.entry&&c.takeProfit2>c.entry :
       c.stopLoss>c.entry&&c.takeProfit1<c.entry&&c.takeProfit2<c.entry);
 }

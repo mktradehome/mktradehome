@@ -42,7 +42,7 @@
         const [label, tone] = labels[r.classification] || labels.WAIT;
         const reasons = (r.reason_codes || []).map(x => x.replaceAll("_"," ").toLowerCase()).join(" · ");
         const ev = r.evidence?.sources || {};
-        const age = v => Number.isFinite(Number(v)) ? Math.max(0,Math.round(Number(v))) + "s old" : "age n/a";
+        const age = v => v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? "age n/a" : Math.max(0,Math.round(Number(v))) + "s old";
         const tf = ev.mt5Demo?.timeframes || {};
         const mt5 = ["M5","M15","H1","H4"].map(k => k + " " + (tf[k]?.fresh ? "fresh" : "stale/missing") + " (" + age(tf[k]?.ageSeconds) + ")").join(" · ");
         const structure = ev.marketStructure?.fresh ? ev.marketStructure.direction + " (" + age(ev.marketStructure.ageSeconds) + ")" : "missing/stale";

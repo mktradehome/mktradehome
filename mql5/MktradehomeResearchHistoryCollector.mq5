@@ -45,7 +45,8 @@ bool SendBatch(const string brokerSymbol,
    if(count <= 0) return true;
    string server = AccountInfoString(ACCOUNT_SERVER);
    string body = "{\"accountServer\":\"" + EscapeJson(server) +
-      "\",\"brokerSymbol\":\"" + brokerSymbol +
+      "\",\"serverUtcOffsetSeconds\":" + IntegerToString(serverUtcOffsetSeconds) +
+      ",\"brokerSymbol\":\"" + brokerSymbol +
       "\",\"timeframe\":\"" + timeframe +
       "\",\"collectorVersion\":\"" + EscapeJson(InpCollectorVersion) +
       "\",\"candles\":[" + candleJson + "]}";
@@ -133,7 +134,7 @@ void CollectFrame(const int symbolIndex, const int frameIndex)
 
    if(batchCount > 0)
    {
-      if(SendBatch(brokerSymbol, canonicalSymbol, FrameNames[frameIndex], batchJson, batchCount))
+      if(SendBatch(brokerSymbol, canonicalSymbol, FrameNames[frameIndex], batchJson, batchCount, serverUtcOffsetSeconds))
          LastUploaded[symbolIndex][frameIndex] = batchLastTime;
    }
 }

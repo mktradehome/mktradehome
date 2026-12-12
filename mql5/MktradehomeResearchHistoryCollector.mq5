@@ -1,5 +1,5 @@
 #property strict
-#property version   "1.01"
+#property version   "1.02"
 #property description "Read-only Mktradehome research history collector. No trading functions."
 
 input string InpFunctionUrl = "https://pjwqyveitncygamaaybi.supabase.co/functions/v1/research-mt5-candle-ingest";
@@ -8,7 +8,7 @@ input string InpSymbols = "BTCUSDm,EURUSDm,XAUUSDm,USDJPYm";
 input int    InpHistoryDays = 20;
 input int    InpBatchSize = 400;
 input int    InpTimerSeconds = 300;
-input string InpCollectorVersion = "research-mt5-candle-collector-1.0.1";
+input string InpCollectorVersion = "research-mt5-candle-collector-1.0.2";
 
 #define SYMBOL_COUNT 4
 #define FRAME_COUNT  4
@@ -17,6 +17,13 @@ ENUM_TIMEFRAMES Frames[FRAME_COUNT] = { PERIOD_M5, PERIOD_M15, PERIOD_H1, PERIOD
 string FrameNames[FRAME_COUNT] = { "M5", "M15", "H1", "H4" };
 string Symbols[SYMBOL_COUNT];
 datetime LastUploaded[SYMBOL_COUNT][FRAME_COUNT];
+
+string CheckpointKey(const string brokerSymbol, const int frameIndex)
+{
+   string server = AccountInfoString(ACCOUNT_SERVER);
+   StringReplace(server, "-", "_");
+   return "MTHR_" + server + "_" + brokerSymbol + "_" + FrameNames[frameIndex];
+}
 
 string CanonicalSymbol(const string brokerSymbol)
 {
@@ -101,9 +108,11 @@ void CollectFrame(const int symbolIndex, const int frameIndex)
    // downloading/building history. Never upload that partial response as complete.
    long synchronized = 0;
    long firstDateRaw = 0;
+   long lastBarRaw = 0;
    long barsAvailable = 0;
    bool syncRead = SeriesInfoInteger(brokerSymbol, Frames[frameIndex], SERIES_SYNCHRONIZED, synchronized);
    bool firstDateRead = SeriesInfoInteger(brokerSymbol, Frames[frameIndex], SERIES_FIRSTDATE, firstDateRaw);
+   bool lastBarRead = SeriesInfoInteger(brokerSymbol, Frames[frameIndex], SERIES_LASTBAR_DATE, lastBarRaw);
    barsAvailable = Bars(brokerSymbol, Frames[frameIndex]);
 
    if(!syncRead || synchronized == 0)
@@ -119,6 +128,23 @@ void CollectFrame(const int symbolIndex, const int frameIndex)
             "; first available ", (firstDateRaw > 0 ? TimeToString((datetime)firstDateRaw, TIME_DATE|TIME_MINUTES) : "unknown"),
             "; terminal bars=", barsAvailable, ". No upload performed.");
       return;
+   }
+   // The range copy must reach the terminal's latest bar before any part is uploaded.
+   // Otherwise a short/partial response could advance the checkpoint past missing history.
+   if(!lastBarRead || lastBarRaw <= 0 || rates[copied - 1].time != (datetime)lastBarRaw)
+   {
+      Print("HISTORY_RANGE_INCOMPLETE: ", brokerSymbol, " ", FrameNames[frameIndex],
+            ". Last copied bar does not match SERIES_LASTBAR_DATE; no upload performed.");
+      return;
+   }
+   for(int i = 1; i < copied; i++)
+   {
+      if(rates[i].time <= rates[i - 1].time)
+      {
+         Print("HISTORY_ORDER_INVALID: ", brokerSymbol, " ", FrameNames[frameIndex],
+               ". Non-increasing candle timestamps; no upload performed.");
+         return;
+      }
    }
 
    int periodSeconds = PeriodSeconds(Frames[frameIndex]);
@@ -152,6 +178,7 @@ void CollectFrame(const int symbolIndex, const int frameIndex)
          if(!SendBatch(brokerSymbol, canonicalSymbol, FrameNames[frameIndex], batchJson, batchCount, serverUtcOffsetSeconds))
             return;
          LastUploaded[symbolIndex][frameIndex] = batchLastTime;
+         GlobalVariableSet(CheckpointKey(brokerSymbol, frameIndex), (double)batchLastTime);
          batchCount = 0;
          batchJson = "";
       }
@@ -160,7 +187,10 @@ void CollectFrame(const int symbolIndex, const int frameIndex)
    if(batchCount > 0)
    {
       if(SendBatch(brokerSymbol, canonicalSymbol, FrameNames[frameIndex], batchJson, batchCount, serverUtcOffsetSeconds))
+      {
          LastUploaded[symbolIndex][frameIndex] = batchLastTime;
+         GlobalVariableSet(CheckpointKey(brokerSymbol, frameIndex), (double)batchLastTime);
+      }
    }
 }
 
@@ -215,7 +245,11 @@ int OnInit()
          Print("Could not select MT5 symbol ", Symbols[i]);
          return INIT_FAILED;
       }
-      for(int f = 0; f < FRAME_COUNT; f++) LastUploaded[i][f] = 0;
+      for(int f = 0; f < FRAME_COUNT; f++)
+      {
+         string checkpoint = CheckpointKey(Symbols[i], f);
+         LastUploaded[i][f] = GlobalVariableCheck(checkpoint) ? (datetime)GlobalVariableGet(checkpoint) : 0;
+      }
    }
 
    Print("Starting read-only research history collection. No trade operations exist in this EA.");

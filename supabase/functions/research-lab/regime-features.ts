@@ -85,8 +85,9 @@ function rollingAtr(values: number[], period: number): number[] {
 
 function percentileRank(values: number[], current: number): number {
   if (!values.length) return 0.5;
-  const count = values.filter(v => v <= current).length;
-  return count / values.length;
+  const less = values.filter(v => v < current).length;
+  const equal = values.filter(v => v === current).length;
+  return (less + equal * 0.5) / values.length;
 }
 
 /**

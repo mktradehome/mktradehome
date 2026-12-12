@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { timeframeConfirmationReason } from "../_shared/timeframe-confirmation.ts";
+import { analyseTimeframe, buildCandidate, type Timeframe } from "../_shared/technical-engine.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -14,45 +14,7 @@ const frames = [
   { key: "4H", interval: "4h", ms: 14400000 },
 ];
 type Bar = { open:number; high:number; low:number; close:number; time:number };
-type Side = "BUY" | "SELL" | "WAIT";
 const reply = (body:unknown,status=200) => new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
-const ema = (v:number[],p:number) => {
-  if(v.length<p)return NaN;
-  const k=2/(p+1); let x=v[0];
-  for(let i=1;i<v.length;i++)x=v[i]*k+x*(1-k);
-  return x;
-};
-function rsi(v:number[],p=14){
-  if(v.length<=p)return NaN;
-  let g=0,l=0;
-  for(let i=1;i<=p;i++){const d=v[i]-v[i-1];if(d>0)g+=d;else l-=d;}
-  let ag=g/p,al=l/p;
-  for(let i=p+1;i<v.length;i++){const d=v[i]-v[i-1];ag=(ag*(p-1)+Math.max(d,0))/p;al=(al*(p-1)+Math.max(-d,0))/p;}
-  if(al===0)return 100;
-  return 100-100/(1+ag/al);
-}
-function atr(b:Bar[],p=14){
-  if(b.length<p+1)return NaN;
-  let sum=0;
-  for(let i=b.length-p;i<b.length;i++){const c=b[i],pr=b[i-1];sum+=Math.max(c.high-c.low,Math.abs(c.high-pr.close),Math.abs(c.low-pr.close));}
-  return sum/p;
-}
-function macd(v:number[]){
-  const sample=v.slice(-120), line=ema(sample,12)-ema(sample,26);
-  const lines:number[]=[];
-  for(let i=26;i<=sample.length;i++){const s=sample.slice(0,i);lines.push(ema(s,12)-ema(s,26));}
-  const sig=ema(lines.slice(-60),9);
-  return {line,signal:sig,hist:line-sig};
-}
-function analyse(b:Bar[]):{signal:Side;close:number;atr:number}{
-  if(b.length<60)return {signal:"WAIT",close:NaN,atr:NaN};
-  const sample=b.slice(-240); const closes=sample.map(x=>x.close), close=closes.at(-1)!;
-  const e20=ema(closes.slice(-100),20),e50=ema(closes.slice(-120),50);
-  const prev=ema(closes.slice(-101,-1),20),rv=rsi(closes),m=macd(closes),a=atr(sample);
-  const buy=close>e20&&e20>e50&&e20>prev&&rv>=52&&rv<=68&&m.hist>0;
-  const sell=close<e20&&e20<e50&&e20<prev&&rv>=32&&rv<=48&&m.hist<0;
-  return {signal:buy?"BUY":sell?"SELL":"WAIT",close,atr:a};
-}
 function parseBars(raw:any,period:number):Bar[]{
   const rows=(raw?.bars||raw?.data||raw?.candles||raw||[]);
   if(!Array.isArray(rows))throw new Error("Provider returned an invalid candle list.");
@@ -101,24 +63,34 @@ function stats(trades:any[]){
 }
 function runOne(symbol:string,data:Record<string,Bar[]>){
   const m15=data["15M"],m5=data["5M"],h1=data["1H"],h4=data["4H"];
-  const allTrades:any[]=[]; let i=0,signals=0,notEnough=0;
-  const latest=(bars:Bar[],at:number,period:number)=>{let lo=0,hi=bars.length;while(lo<hi){const mid=(lo+hi)>>1;if(bars[mid].time+period<=at)lo=mid+1;else hi=mid;}return bars.slice(0,lo);};
+  const allTrades:any[]=[];let i=0,signals=0,notEnough=0;
+  const latest=(bars:Bar[],at:number,period:number)=>{
+    let lo=0,hi=bars.length;
+    while(lo<hi){const mid=(lo+hi)>>1;if(bars[mid].time+period<=at)lo=mid+1;else hi=mid;}
+    return bars.slice(0,lo).slice(-240);
+  };
   while(i<m15.length-1){
     const entryBar=m15[i],at=entryBar.time+900000;
-    const f4=analyse(latest(h4,at,14400000)),f1=analyse(latest(h1,at,3600000));
-    const f15=analyse(m15.slice(0,i+1)),f5=analyse(latest(m5,at,300000));
-    if([f4,f1,f15,f5].some(f=>!Number.isFinite(f.atr))){notEnough++;i++;continue;}
-    // Use the same hard timeframe contract as live candidate generation and approval.
-    const side=f1.signal;
-    if(side==="WAIT"||timeframeConfirmationReason(side,{ "4H":f4,"1H":f1,"15M":f15,"5M":f5 })!==null){i++;continue;}
-    const entry=entryBar.close,atr15=f15.atr,atr5=f5.atr;
-    if(!Number.isFinite(entry)||entry<=0||Math.abs(entry-f15.close)>atr15*.75){i++;continue;}
-    const risk=Math.max(atr15*1.5,atr5*2);
-    if(!Number.isFinite(risk)||risk<=0||risk>=entry){i++;continue;}
+    const bars4=latest(h4,at,14400000),bars1=latest(h1,at,3600000);
+    const bars15=latest(m15,at,900000),bars5=latest(m5,at,300000);
+    if([bars4,bars1,bars15,bars5].some(b=>b.length<60)){notEnough++;i++;continue;}
+    let candidate;
+    try{
+      const frames={
+        "4H":analyseTimeframe(bars4,"4H",at),
+        "1H":analyseTimeframe(bars1,"1H",at),
+        "15M":analyseTimeframe(bars15,"15M",at),
+        "5M":analyseTimeframe(bars5,"5M",at)
+      };
+      // OHLC history provides mid prices only; costs and spread are excluded below.
+      candidate=buildCandidate(frames,{bid:entryBar.close,ask:entryBar.close,stale:false,marketState:"open",quoteAgeSeconds:0});
+    }catch{
+      notEnough++;i++;continue;
+    }
+    if(!candidate){i++;continue;}
+    const side=candidate.signal,entry=candidate.entry,risk=candidate.riskDistance;
+    const sl=candidate.stopLoss,tp1=candidate.takeProfit1,tp2=candidate.takeProfit2;
     signals++;
-    const sl=side==="BUY"?entry-risk:entry+risk;
-    const tp1=side==="BUY"?entry+2*risk:entry-2*risk;
-    const tp2=side==="BUY"?entry+3*risk:entry-3*risk;
     let hit1=false,hit2=false,exitR=0,exitIndex=Math.min(i+96,m15.length-1),exitReason="TIME";
     for(let j=i+1;j<=exitIndex;j++){
       const b=m15[j];
@@ -134,10 +106,10 @@ function runOne(symbol:string,data:Record<string,Bar[]>){
         exitR=hit1?1+0.5*signed:signed;
       }
     }
-    allTrades.push({side,entryTime:new Date(at).toISOString(),entry:+entry.toPrecision(9),r:+exitR.toFixed(3),tp1:hit1,tp2:hit2,exit:exitReason,holdingBars:exitIndex-i});
+    allTrades.push({side,entryTime:new Date(at).toISOString(),entry:+entry.toPrecision(9),r:+exitR.toFixed(3),tp1:hit1,tp2:hit2,exit:exitReason,holdingBars:exitIndex-i,qualityScore:candidate.qualityScore});
     i=Math.max(i+1,exitIndex);
   }
-  return {symbol,bars:{ "5M":m5.length,"15M":m15.length,"1H":h1.length,"4H":h4.length},signalsConsidered:signals,insufficientWarmupBars:notEnough,...stats(allTrades),recentTrades:allTrades.slice(-8)};
+  return {symbol,bars:{"5M":m5.length,"15M":m15.length,"1H":h1.length,"4H":h4.length},signalsConsidered:signals,insufficientWarmupBars:notEnough,...stats(allTrades),recentTrades:allTrades.slice(-8)};
 }
 Deno.serve(async(req:Request)=>{
   if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
@@ -160,7 +132,7 @@ Deno.serve(async(req:Request)=>{
       success:true,engine:"mktradehome-technical-engine",engineVersion:"1.0.0",
       testMode:"historical OHLC replay only — no orders, approvals, alerts or database writes",
       requestedDays:days,generatedAt:new Date().toISOString(),
-      assumptions:["Signals are evaluated only after a 15M candle closes.","Entry is the 15M close; simulation begins on the next 15M candle.","50% exits at TP1 (2R), remaining 50% at TP2 (3R).","If stop and a target are both touched in one candle, stop is assumed first.","If TP1 and TP2 occur in the same candle, only TP1 is credited (conservative).","Maximum holding time is 24 hours (96 15M candles).","Spread, commission, swap, slippage and broker execution differences are not included.","Quality score is not treated as win probability."],
+      assumptions:["Signals are evaluated only after a 15M candle closes using the same shared indicator and candidate builder as the live monitor.", "4H, 1H and 15M must explicitly confirm the same direction; 5M may confirm or remain WAIT but may not oppose.","Entry is the 15M close; simulation begins on the next 15M candle.","50% exits at TP1 (2R), remaining 50% at TP2 (3R).","If stop and a target are both touched in one candle, stop is assumed first.","If TP1 and TP2 occur in the same candle, only TP1 is credited (conservative).","Maximum holding time is 24 hours (96 15M candles).","OHLC history is mid-price only; spread, commission, swap, slippage and broker execution differences are not included.","Quality score is not treated as win probability."],
       results
     });
   }catch(e){return reply({error:e instanceof Error?e.message:"Backtest failed safely."},500);}

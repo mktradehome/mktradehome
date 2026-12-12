@@ -862,3 +862,10 @@ Last verified: 2026-11-21 16:24 UTC
 - First end-to-end run is pending the user's signed-in dashboard session. The database table is empty until the dashboard's Run evidence check button is used.
 - Safety: evaluator only inserts into the new shadow table. It does not write to production signals, Approval Centre, bridge/account state, trade queues or execution settings. No cron is enabled; first runs are manual.
 - Full design and validation gate: `docs/UNIFIED_EVIDENCE_SHADOW.md`.
+
+### Unified evidence shadow follow-up — 2026-12-12
+- Advanced `unified-evidence-shadow` to v3 and scoped technical-candidate reads to the dashboard owner's user ID.
+- Improved Unified Evidence Lab to show per-timeframe MT5 freshness ages and source ages for Structure, Foresight and quotes.
+- Audited live inputs: at the latest check BTC quote/Foresight were current but Structure had no directional alignment; FX/metals quote and Foresight archives were stale during the market pause, and Structure reported WAIT_DATA. The latest technical candidate was outside its 10-minute validity window.
+- Correct result at that moment is WAIT/no fresh candidate, not a forced signal. First authenticated dashboard run is still required to verify the complete saved snapshot path.
+- No production signals, Approval Centre, MT5 bridge/account data, trade queues or execution switches were changed. No automated execution or cron was enabled.

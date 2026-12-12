@@ -1,3 +1,5 @@
+import { timeframeConfirmationReason } from "./timeframe-confirmation.ts";
+
 export type ProofSide = "BUY" | "SELL";
 export interface ProofFrame {
   close:number; ema20:number; ema20Previous:number; ema50:number;
@@ -46,17 +48,16 @@ export function validateIndependentCandidateProof(candidate:SavedCandidate,proof
     return {valid:false,reason:"Saved quote evidence is stale or invalid."};
   }
   const h4=frames["4H"],h1=frames["1H"],m15=frames["15M"],m5=frames["5M"];
+  const confirmationReason=timeframeConfirmationReason(side,frames);
+  if(confirmationReason)return {valid:false,reason:confirmationReason};
   const s4=scoreFrame(h4),s1=scoreFrame(h1),s15=scoreFrame(m15),s5=scoreFrame(m5);
   const opposite=(score:number)=>side==="BUY"?score:-score;
   const h1Direction=side==="BUY"?h1.ema20>h1.ema50&&s1>=12:h1.ema20<h1.ema50&&s1<=-12;
   if(!h1Direction)return {valid:false,reason:"1H direction or momentum does not meet the engine rule."};
   if(opposite(s4)<-30)return {valid:false,reason:"4H strongly opposes the 1H direction."};
   const m15Aligned=side==="BUY"?m15.ema20>=m15.ema50:m15.ema20<=m15.ema50;
-  const pullbackReversal=opposite(s15)<-25&&(side==="SELL"
-    ?price<m15.ema50&&m5.close<m5.ema20&&m5.macdHistogram<0
-    :price>m15.ema50&&m5.close>m5.ema20&&m5.macdHistogram>0);
-  if((!m15Aligned||opposite(s15)<-25)&&!pullbackReversal)
-    return {valid:false,reason:"15M structure or pullback-reversal confirmation failed."};
+  if(!m15Aligned||opposite(s15)<-25)
+    return {valid:false,reason:"15M structure or momentum confirmation failed."};
   if(opposite(s5)<-40)return {valid:false,reason:"5M strongly opposes the 1H direction."};
   if(Math.abs(price-m15.close)>m15.atr14*.75)
     return {valid:false,reason:"Entry is extended beyond the 15M ATR limit."};

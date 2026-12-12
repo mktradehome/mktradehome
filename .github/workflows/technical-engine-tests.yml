@@ -32,6 +32,8 @@ jobs:
         run: deno test --allow-read supabase/functions/_shared/approval-proof.test.ts
       - name: Test shared timeframe confirmation contract
         run: deno test supabase/functions/_shared/timeframe-confirmation.test.ts
+      - name: Test single-target historical exit model
+        run: deno test supabase/functions/_shared/backtest-exit.test.ts
       - name: Test executable-side approval price and risk validation
         run: deno test supabase/functions/_shared/approval-price.test.ts
       - name: Test legacy shared-engine fixtures

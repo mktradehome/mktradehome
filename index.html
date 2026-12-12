@@ -1658,16 +1658,29 @@ return;
 const target=isReal?"real":"demo";
 const targetAccount=isReal?"224224761 · Exness-MT5Real30":MT5_ACCOUNT+" · "+MT5_SERVER;
 const approvalSummary =
-"CONFIRM EXNESS "+(isReal?"REAL":"DEMO")+" TRADE APPROVAL\n\n"+
-"Account: "+targetAccount+"\n"+
-"Market: "+market.name+"\\n"+
-"Direction: "+a.overall+"\\n"+
-"Entry: "+formatPrice(a.entry)+"\\n"+
-"Stop Loss: "+formatPrice(a.sl)+"\\n"+
-"Take Profit 1 (sent to MT5): "+formatPrice(a.tp1)+"\\n"+
-"Take Profit 2 (reference only): "+formatPrice(a.tp2)+"\\n"+
-"Lot size: 0.01\\n\\n"+
-(a.analysisMode==="MKTRADEHOME"?"IMPORTANT: This uses independent technical rules and is not a guarantee.\\n\\n":"")+"Only choose OK if you approve this exact setup.";
+"CONFIRM EXNESS "+(isReal?"REAL":"DEMO")+" TRADE APPROVAL
+
+"+
+"Account: "+targetAccount+"
+"+
+"Market: "+market.name+"\
+"+
+"Direction: "+a.overall+"\
+"+
+"Entry: "+formatPrice(a.entry)+"\
+"+
+"Stop Loss: "+formatPrice(a.sl)+"\
+"+
+"Take Profit 1 (sent to MT5): "+formatPrice(a.tp1)+"\
+"+
+"Take Profit 2 (reference only): "+formatPrice(a.tp2)+"\
+"+
+"Lot size: 0.01\
+\
+"+
+(a.analysisMode==="MKTRADEHOME"?"IMPORTANT: This uses independent technical rules and is not a guarantee.\
+\
+":"")+"Only choose OK if you approve this exact setup.";
 if(!window.confirm(approvalSummary)){
 showMessage("approvalStatus","Approval cancelled. No trade approval was sent.");
 return;
@@ -1724,12 +1737,18 @@ market.name+" setup saved for the "+(isReal?"REAL":"DEMO")+" account approval qu
 );
 
 await sendTelegramAlert(
-"Mktradehome "+(isReal?"REAL":"DEMO")+" setup approved:\n"+market.name+" "+a.overall+
-"\nEntry: "+formatPrice(a.entry)+
-"\nSL: "+formatPrice(a.sl)+
-"\nTP1: "+formatPrice(a.tp1)+
-"\nTP2: "+formatPrice(a.tp2)+
-"\nSaved to the secure queue. EA execution remains controlled by its safety switches."
+"Mktradehome "+(isReal?"REAL":"DEMO")+" setup approved:
+"+market.name+" "+a.overall+
+"
+Entry: "+formatPrice(a.entry)+
+"
+SL: "+formatPrice(a.sl)+
+"
+TP1: "+formatPrice(a.tp1)+
+"
+TP2: "+formatPrice(a.tp2)+
+"
+Saved to the secure queue. EA execution remains controlled by its safety switches."
 ,{candidate_id:a.candidateId,queue_id:data.trade.id}
 );
 
@@ -2372,6 +2391,8 @@ form.addEventListener("submit",async(event)=>{
 <script src="./vision2-session.js"></script>
 <script src="./vision2-scan-status.js"></script>
 <script src="./market-structure-shadow-ui.js"></script>
-\n<script src="./unified-evidence-shadow-ui.js"></script>
-<script src="./bmw-interior-themes.js"></script>\n</body>
+
+<script src="./unified-evidence-shadow-ui.js"></script>
+<script src="./bmw-interior-themes.js"></script>
+</body>
 </html>

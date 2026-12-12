@@ -137,7 +137,7 @@ void CollectFrame(const int symbolIndex, const int frameIndex, const bool initia
    }
 }
 
-void CollectAll(const bool initial)
+void CollectAll()
 {
    for(int s = 0; s < SYMBOL_COUNT; s++)
       for(int f = 0; f < FRAME_COUNT; f++)
@@ -148,7 +148,17 @@ int OnInit()
 {
    if(StringLen(InpBridgeSecret) < 16)
    {
-      Print("Set the existing private MT5 bridge secret in the EA inputs.");
+      Print("Set the existing private MT5 bridge secret in the EA inputs. Never share it.");
+      return INIT_PARAMETERS_INCORRECT;
+   }
+   if(StringFind(InpFunctionUrl, "https://pjwqyveitncygamaaybi.supabase.co/functions/v1/research-mt5-candle-ingest") != 0)
+   {
+      Print("Use the official Mktradehome research ingest endpoint.");
+      return INIT_PARAMETERS_INCORRECT;
+   }
+   if(InpHistoryDays < 1 || InpHistoryDays > 60 || InpBatchSize < 1 || InpBatchSize > 500 || InpTimerSeconds < 60)
+   {
+      Print("HistoryDays must be 1-60, BatchSize 1-500, and TimerSeconds at least 60.");
       return INIT_PARAMETERS_INCORRECT;
    }
    if(AccountInfoString(ACCOUNT_SERVER) != "Exness-MT5Trial10")
@@ -182,14 +192,14 @@ int OnInit()
    }
 
    Print("Starting read-only research history collection. No trade operations exist in this EA.");
-   CollectAll(true);
+   CollectAll();
    EventSetTimer(MathMax(60, InpTimerSeconds));
    return INIT_SUCCEEDED;
 }
 
 void OnTimer()
 {
-   CollectAll(false);
+   CollectAll();
 }
 
 void OnDeinit(const int reason)

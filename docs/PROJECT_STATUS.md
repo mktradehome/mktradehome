@@ -843,3 +843,9 @@ Last verified: 2026-11-21 16:24 UTC
 - Updated `docs/RESEARCH_COLLECTOR_VALIDATION.md` with exact OHLC evidence, per-market/timeframe comparison results, and a source-aware test gate.
 - Research rule: never merge or substitute BiQuote and Exness candles to fill gaps. Choose one source per test, preserve source labels, report coverage and disagreements, and quarantine unresolved outliers. No synthetic candles.
 - No production signal rules, Approval Centre, real-account state, bridge, or execution settings were changed. Research remains read-only; Real new-entry lock remains active.
+
+
+### Candle cadence follow-up
+- Consecutive MT5 candle intervals show recurring 21:55–22:05 UTC FX M5 and 21:00–23:00 UTC XAUUSD H1 breaks that align with daily session closures in this sample.
+- The 2026-12-08 19:15–19:25 UTC M5 gap appears simultaneously in EURUSD, USDJPY and XAUUSD, suggesting a shared collection/upload interruption; BTCUSD also has an isolated 10-minute M5 gap on 2026-12-06. These remain unresolved and are not filled.
+- Updated the validation record with this classification. Historical testing must segment or reject unresolved intervals and preserve real session closures.

@@ -178,3 +178,47 @@ Recent literature supports disciplined, cost-aware testing rather than model com
 - A 2026 backtest objective study focuses on reducing overfitting and data snooping: https://www.mdpi.com/1911-8074/19/1/60
 
 These studies are research references, not proof that their reported strategies transfer to Exness MT5 or Mktradehome's symbols and data.
+
+
+## Follow-up evidence: non-overlapping forecast evaluation and data integrity
+
+A second, read-only database audit was run after the initial report. The recursive selection chooses the earliest realized forecast per symbol/horizon, then advances by the forecast horizon so selected forecast windows do not overlap. This avoids treating dense overlapping forecast snapshots as independent evidence. It is still descriptive and does not provide statistical confidence intervals or trade P&L.
+
+| Market | Horizon | Non-overlap N | Direction agreement | Model MAE (%) | Zero-return MAE (%) |
+|---|---|---:|---:|---:|---:|
+| BTCUSD | 15M | 168 | 48.8% | 0.2830 | 0.2699 |
+| BTCUSD | 1H | 61 | 52.5% | 0.5916 | 0.5203 |
+| BTCUSD | 4H | 26 | 50.0% | 1.3925 | 1.2873 |
+| EURUSD | 15M | 119 | 54.6% | 0.0277 | 0.0282 |
+| EURUSD | 1H | 42 | 61.9% | 0.0643 | 0.0653 |
+| EURUSD | 4H | 19 | 47.4% | 0.1686 | 0.1260 |
+| USDJPY | 15M | 119 | 42.0% | 0.0250 | 0.0239 |
+| USDJPY | 1H | 42 | 52.4% | 0.0461 | 0.0433 |
+| USDJPY | 4H | 20 | 55.0% | 0.1192 | 0.0780 |
+| XAUUSD | 15M | 108 | 49.1% | 0.1752 | 0.1694 |
+| XAUUSD | 1H | 40 | 52.5% | 0.2898 | 0.2901 |
+| XAUUSD | 4H | 19 | 57.9% | 0.9093 | 0.6420 |
+
+The non-overlap sample makes the limitations clearer. EURUSD 1H remains a possible research lead (42 observations only); several other model/horizon pairs are worse than a zero-return forecast on MAE. These forecast metrics must not be confused with trading expectancy or TP-first win rate.
+
+### Quote archive integrity
+
+| Market | Quote rows | Stale/older-than-30s flags | Duplicate timestamps | Median capture interval | 90th percentile capture interval |
+|---|---:|---:|---:|---:|---:|
+| BTCUSD | 701 | 0.0% | 0 | 299s | 325.5s |
+| EURUSD | 454 | 1.1% | 0 | 298s | 330.8s |
+| USDJPY | 459 | 0.9% | 0 | 299s | 336.0s |
+| XAUUSD | 425 | 0.5% | 0 | 300s | 336.4s |
+
+Quotes are generally fresh when captured, but the archive is sampled roughly every five minutes. This is not tick data and cannot reconstruct intrabar spread spikes, queue position, order-book depth or precise slippage. Do not use it to claim microstructure alpha. Higher-frequency quote collection needs a separately verified data path and must not add load or risk to the production signal service.
+
+### Candle integrity
+
+The current archive audit found zero invalid OHLC rows and zero adjacent duplicate/out-of-order timestamps in the inspected per-market/timeframe sequences. Gaps above 1.5 expected bar intervals were observed: BTCUSD 0–7 per timeframe, EURUSD 2–9, USDJPY 4–9 and XAUUSD 6–13. These are gap flags, not confirmed missing-data defects; FX/metal market closures and provider outages must be distinguished with a verified session calendar before any bars are repaired or synthesized.
+
+## New isolated research helpers added in the follow-up branch
+
+- `forecast-evaluation.ts`: greedy non-overlapping forecast evaluation, with direction agreement, model MAE, zero-return MAE and interval coverage.
+- `data-quality.ts`: OHLC validation, timestamp-order/duplicate checks and descriptive interval-gap reporting.
+- Deno tests for both helpers and a dedicated GitHub Actions workflow.
+- These remain pure offline helpers; they are not connected to production or deployed as an Edge Function.

@@ -49,3 +49,12 @@ The evaluator only reads the source tables listed above and inserts into `unifie
 3. Collect a sufficiently broad sample across market sessions and market regimes.
 4. Evaluate the shadow classifications against outcomes with costs and realistic execution assumptions.
 5. Only propose an Approval Centre evidence display after validation. Do not weaken or bypass its independent proof, freshness, price, expiry or manual-approval checks.
+
+## Follow-up implementation and source audit — 2026-12-12
+
+- Edge Function advanced to v3. The technical candidate lookup is now explicitly scoped to the configured dashboard owner's `user_id`, in addition to symbol, BUY/SELL status and the existing 10-minute freshness window.
+- Unified Evidence Lab now displays each MT5 timeframe's individual age/freshness and the age of Structure, Foresight and quote evidence. Missing ages are shown as unavailable, not as zero.
+- Live source audit at approximately 2026-12-12 04:01 UTC: BTCUSD had fresh BiQuote data and current Foresight/Structure observations, but Structure reported `NO_ALIGNMENT` / WAIT. EURUSD, XAUUSD and USDJPY quote and Foresight archives were stale (last observations around 2026-12-11 03:55 UTC); their latest MT5 candles also predated the market pause. Latest Structure snapshots for those three markets reported `WAIT_DATA`.
+- Latest saved production technical candidate was BTCUSD SELL at 2026-12-11 22:25 UTC, outside the evaluator's 10-minute window at audit time. Therefore the current source state should produce WAIT/no-candidate results rather than manufacture a fresh signal.
+- The shadow snapshot table remains empty until a signed-in dashboard user presses **Run evidence check**. No end-to-end run has been claimed. Function logs show no invocation yet.
+- Security advisor review found no missing-policy finding for `unified_evidence_shadow_snapshots`. Existing unrelated advisor findings on other tables/functions were not modified as part of this work.

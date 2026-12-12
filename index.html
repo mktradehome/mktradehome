@@ -286,8 +286,8 @@ label{display:block;font-size:13px;color:#c7d8ee;margin-top:10px}
 </div>
 
 <div class="card" id="historicalBacktestCard">
-<h2>Legacy Historical Backtest · Older Rules</h2>
-<p>Older, stricter simulation retained for reference. Its rules differ from V100, so do not compare its results directly with the V100 Shadow Parity Backtest below.</p>
+<h2>Live Engine Historical Backtest</h2>
+<p>Replays the same shared indicators, timeframe scoring and candidate builder used by the live market monitor. This is a gross mid-price OHLC simulation: spread, commission, swap, slippage and broker execution costs are excluded. It is not proof of profitability.</p>
 <label for="backtestDays">Historical period</label>
 <select id="backtestDays"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option></select>
 <button id="runBacktestBtn" type="button">Run Historical Backtest</button>

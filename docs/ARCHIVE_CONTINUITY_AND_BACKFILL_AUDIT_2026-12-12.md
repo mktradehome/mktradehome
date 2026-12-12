@@ -81,3 +81,31 @@ The week beginning 2026-11-30 had insufficient common 5M data for these pair cal
 - Research/backfill code must never create trade signals, approval rows, queue items, alerts or orders.
 - Never treat an HTTP enqueue as proof of successful archival.
 - Never fill gaps with invented candles or silently combine sources.
+
+
+## 7. Live provider range probe result
+
+A read-only GitHub Actions probe tested the documented date-range query against all four symbols.
+
+- A known recent 5M one-hour window (2026-12-11 03:00–04:00 UTC) returned 13 completed bars for each symbol. The provider includes the candle stamped exactly at the `to` boundary, so any consumer must apply its own half-open range filter if it expects `[from,to)`.
+- The known missing 5M window (2026-11-26 00:00–06:00 UTC) returned HTTP 200 but **zero bars for BTCUSD, EURUSD, USDJPY and XAUUSD**.
+- A more recent but already outside the retained range also returned zero bars.
+
+Conclusion: the documented `from`/`to` parameters work as range filters, but they do not provide the missing historical data we need. The provider documents the OHLC feed as a rolling window (up to 288 M5 bars); a request limit of 1,000 does not create older history. **Do not attempt to backfill multi-day gaps from this endpoint.** The CI probe passed its control/gap assertions on the tested branch commit.
+
+## 8. Better historical source: isolated MT5 rates collector
+
+The next viable path is a separate read-only MQL5 research collector using MT5's historical rates API (`CopyRates`) for the Exness demo terminal first.
+
+Design requirements:
+- Separate EA file; do not modify the existing trading bridge EA.
+- No `OrderSend`, order modification, close, or trade-queue functionality. Its only job is reading history and uploading bars.
+- Collect BTCUSDm, EURUSDm, XAUUSDm and USDJPYm across M5/M15/H1/H4, with explicit configurable symbol mapping.
+- Send bounded batches to a dedicated authenticated research-ingest endpoint.
+- Store in a separate staging table, not `market_candle_archive`, because Exness broker bars and BiQuote mid-price bars are different sources and must never silently overwrite or blend.
+- Preserve account server/source, broker symbol, timeframe, bar open time, OHLC, tick volume, real volume, collector version and upload time. Do not store account number or personal account identifiers in market-history rows.
+- Validate chronology, OHLC, duplicate keys, time zone, symbol contract and overlap against BiQuote before any dataset is used.
+- Use demo terminal data first. No change to real-account state or trading permissions.
+- Backfill only what the terminal actually has. Report unavailable history honestly; never synthesize candles.
+
+This is the proposed recovery route, not yet implemented or deployed. It requires a separate schema migration, authenticated ingest function, EA, tests and a manual demo-terminal validation step.

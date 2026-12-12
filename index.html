@@ -2277,8 +2277,84 @@ location.reload();
 }
 });
 
-checkSession();
 
+</script>
+
+<script>
+/* Independent authentication recovery: keep login controls alive if dashboard startup fails. */
+(()=>{
+  const URL="https://pjwqyveitncygamaaybi.supabase.co";
+  const KEY="sb_publishable_Ny_yyLQYsjyCNuGAn25ybw_ahxLPjwk";
+  const status=(message)=>{
+    const el=document.getElementById("loginMessage");
+    if(el)el.textContent=message;
+  };
+  const client=()=>{
+    if(!window.supabase?.createClient)throw new Error("Secure login service did not load. Refresh the page and try again.");
+    if(!window.__mkAuthRecoveryClient){
+      window.__mkAuthRecoveryClient=window.supabase.createClient(URL,KEY,{
+        auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}
+      });
+    }
+    return window.__mkAuthRecoveryClient;
+  };
+  const busy=(button,value)=>{if(button){button.disabled=value;}};
+  async function run(button,action){
+    busy(button,true);
+    try{await action();}
+    catch(error){status(error?.message||"The request could not be completed. Please try again.");}
+    finally{busy(button,false);}
+  }
+  document.addEventListener("click",(event)=>{
+    const button=event.target.closest("#loginBtn,#magicLoginBtn,#resetBtn,#signupBtn");
+    if(!button)return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const email=(document.getElementById("email")?.value||"").trim();
+    const password=document.getElementById("password")?.value||"";
+    if(!email){status("Enter the email address registered to your Mktradehome account.");return;}
+    run(button,async()=>{
+      const auth=client().auth;
+      if(button.id==="loginBtn"){
+        if(!password)throw new Error("Enter your password.");
+        status("Signing in securely...");
+        const {data,error}=await auth.signInWithPassword({email,password});
+        if(error)throw error;
+        if(!data.session)throw new Error("No active session was returned. Please try again.");
+        status("Sign-in successful. Opening Mktradehome...");
+        window.location.reload();
+      }else if(button.id==="magicLoginBtn"){
+        status("Requesting a secure sign-in link...");
+        const {error}=await auth.signInWithOtp({email,options:{
+          shouldCreateUser:false,
+          emailRedirectTo:window.location.origin+window.location.pathname
+        }});
+        if(error)throw error;
+        status("Secure sign-in link requested. Check your registered email, including Spam.");
+      }else if(button.id==="resetBtn"){
+        status("Requesting a password reset email...");
+        const {error}=await auth.resetPasswordForEmail(email,{
+          redirectTo:window.location.origin+window.location.pathname
+        });
+        if(error)throw error;
+        status("Password reset email requested. Check your inbox and Spam.");
+      }else if(button.id==="signupBtn"){
+        if(!password)throw new Error("Enter a new password to create an account.");
+        if(password.length<6)throw new Error("Password must contain at least 6 characters.");
+        status("Creating account...");
+        const {data,error}=await auth.signUp({email,password});
+        if(error)throw error;
+        status(data.session?"Account created. You can now sign in.":"Account request submitted. Check your email if confirmation is required.");
+      }
+    });
+  },true);
+  window.addEventListener("error",(event)=>{
+    console.error("Mktradehome dashboard startup error:",event.message,event.filename,event.lineno);
+  });
+  window.addEventListener("unhandledrejection",(event)=>{
+    console.error("Mktradehome unhandled startup rejection:",event.reason);
+  });
+})();
 </script>
 
 <style>

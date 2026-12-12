@@ -56,11 +56,8 @@ export function validateIndependentCandidateProof(candidate:SavedCandidate,proof
   if(!h1Direction)return {valid:false,reason:"1H direction or momentum does not meet the engine rule."};
   if(opposite(s4)<-30)return {valid:false,reason:"4H strongly opposes the 1H direction."};
   const m15Aligned=side==="BUY"?m15.ema20>=m15.ema50:m15.ema20<=m15.ema50;
-  const pullbackReversal=opposite(s15)<-25&&(side==="SELL"
-    ?price<m15.ema50&&m5.close<m5.ema20&&m5.macdHistogram<0
-    :price>m15.ema50&&m5.close>m5.ema20&&m5.macdHistogram>0);
-  if((!m15Aligned||opposite(s15)<-25)&&!pullbackReversal)
-    return {valid:false,reason:"15M structure or pullback-reversal confirmation failed."};
+  if(!m15Aligned||opposite(s15)<-25)
+    return {valid:false,reason:"15M structure or momentum confirmation failed."};
   if(opposite(s5)<-40)return {valid:false,reason:"5M strongly opposes the 1H direction."};
   if(Math.abs(price-m15.close)>m15.atr14*.75)
     return {valid:false,reason:"Entry is extended beyond the 15M ATR limit."};

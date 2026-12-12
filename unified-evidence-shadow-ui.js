@@ -42,14 +42,16 @@
         const [label, tone] = labels[r.classification] || labels.WAIT;
         const reasons = (r.reason_codes || []).map(x => x.replaceAll("_"," ").toLowerCase()).join(" · ");
         const ev = r.evidence?.sources || {};
-        const mt5 = ev.mt5Demo?.allTimeframesFresh ? "4/4 fresh" : "coverage incomplete";
-        const structure = ev.marketStructure?.fresh ? ev.marketStructure.direction : "missing/stale";
-        const foresight = ev.marketForesight?.fresh ? ev.marketForesight.directionalBias + (ev.marketForesight.probabilitiesCalibrated ? "" : " (uncalibrated)") : "missing/stale";
-        const quote = ev.quote?.fresh ? "fresh/open" : "not fresh/open";
+        const age = v => Number.isFinite(Number(v)) ? Math.max(0,Math.round(Number(v))) + "s old" : "age n/a";
+        const tf = ev.mt5Demo?.timeframes || {};
+        const mt5 = ["M5","M15","H1","H4"].map(k => k + " " + (tf[k]?.fresh ? "fresh" : "stale/missing") + " (" + age(tf[k]?.ageSeconds) + ")").join(" · ");
+        const structure = ev.marketStructure?.fresh ? ev.marketStructure.direction + " (" + age(ev.marketStructure.ageSeconds) + ")" : "missing/stale";
+        const foresight = ev.marketForesight?.fresh ? ev.marketForesight.directionalBias + " (" + age(ev.marketForesight.ageSeconds) + ")" + (ev.marketForesight.probabilitiesCalibrated ? "" : " · uncalibrated") : "missing/stale";
+        const quote = ev.quote?.fresh ? "fresh/open (" + age(ev.quote.ageSeconds) + ")" : "not fresh/open (" + age(ev.quote?.ageSeconds) + ")";
         return `<div class="trade-item">
           <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>${symbol}</strong><strong style="color:${tone}">${label}</strong></div>
           <div class="row"><span>Technical candidate</span><strong>${esc(r.candidate_signal || "None")}</strong></div>
-          <div class="row"><span>MT5 demo candles</span><strong>${esc(mt5)}</strong></div>
+          <div class="small">MT5 demo · ${esc(mt5)}</div>
           <div class="row"><span>Market Structure</span><strong>${esc(structure)}</strong></div>
           <div class="row"><span>Market Foresight</span><strong>${esc(foresight)}</strong></div>
           <div class="row"><span>Live quote</span><strong>${esc(quote)}</strong></div>

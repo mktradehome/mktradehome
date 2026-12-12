@@ -17,6 +17,7 @@ export interface SavedCandidate {
   signal:string; entry_price:number; stop_loss:number; take_profit_1:number; take_profit_2:number;
 }
 export interface ProofValidation { valid:boolean; reason:string; }
+const finite=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n);
 
 export function validateIndependentCandidateProof(candidate:SavedCandidate,proof:IndependentProof,maxQuoteAgeSeconds=30):ProofValidation{
   const side=String(candidate.signal||"").toUpperCase();

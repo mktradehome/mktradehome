@@ -1,5 +1,5 @@
 #property strict
-#property version   "1.00"
+#property version   "1.01"
 #property description "Read-only Mktradehome research history collector. No trading functions."
 
 input string InpFunctionUrl = "https://pjwqyveitncygamaaybi.supabase.co/functions/v1/research-mt5-candle-ingest";
@@ -8,7 +8,7 @@ input string InpSymbols = "BTCUSDm,EURUSDm,XAUUSDm,USDJPYm";
 input int    InpHistoryDays = 20;
 input int    InpBatchSize = 400;
 input int    InpTimerSeconds = 300;
-input string InpCollectorVersion = "research-mt5-candle-collector-1.0.0";
+input string InpCollectorVersion = "research-mt5-candle-collector-1.0.1";
 
 #define SYMBOL_COUNT 4
 #define FRAME_COUNT  4
@@ -94,6 +94,30 @@ void CollectFrame(const int symbolIndex, const int frameIndex)
    {
       Print("No MT5 history returned for ", brokerSymbol, " ", FrameNames[frameIndex],
             ". CopyRates=", copied, " error=", GetLastError());
+      return;
+   }
+
+   // CopyRates can return only the portion currently ready while MT5 continues
+   // downloading/building history. Never upload that partial response as complete.
+   long synchronized = 0;
+   long firstDateRaw = 0;
+   long barsAvailable = 0;
+   bool syncRead = SeriesInfoInteger(brokerSymbol, Frames[frameIndex], SERIES_SYNCHRONIZED, synchronized);
+   bool firstDateRead = SeriesInfoInteger(brokerSymbol, Frames[frameIndex], SERIES_FIRSTDATE, firstDateRaw);
+   barsAvailable = Bars(brokerSymbol, Frames[frameIndex]);
+
+   if(!syncRead || synchronized == 0)
+   {
+      Print("HISTORY_NOT_SYNCHRONIZED: ", brokerSymbol, " ", FrameNames[frameIndex],
+            ". CopyRates returned ", copied, " bars; upload paused until MT5 finishes history loading.");
+      return;
+   }
+   if(!firstDateRead || firstDateRaw <= 0 || (datetime)firstDateRaw > fromTime)
+   {
+      Print("HISTORY_START_NOT_COVERED: ", brokerSymbol, " ", FrameNames[frameIndex],
+            ". Requested from ", TimeToString(fromTime, TIME_DATE|TIME_MINUTES),
+            "; first available ", (firstDateRaw > 0 ? TimeToString((datetime)firstDateRaw, TIME_DATE|TIME_MINUTES) : "unknown"),
+            "; terminal bars=", barsAvailable, ". No upload performed.");
       return;
    }
 

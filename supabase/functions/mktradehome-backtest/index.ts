@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { analyseTimeframe, buildCandidate, type Timeframe } from "../_shared/technical-engine.ts";
+import { analyseTimeframe, buildCandidate } from "../_shared/technical-engine.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -74,7 +74,7 @@ function runOne(symbol:string,data:Record<string,Bar[]>){
     const bars4=latest(h4,at,14400000),bars1=latest(h1,at,3600000);
     const bars15=latest(m15,at,900000),bars5=latest(m5,at,300000);
     if([bars4,bars1,bars15,bars5].some(b=>b.length<60)){notEnough++;i++;continue;}
-    let candidate;
+    let candidate:ReturnType<typeof buildCandidate>=null;
     try{
       const frames={
         "4H":analyseTimeframe(bars4,"4H",at),

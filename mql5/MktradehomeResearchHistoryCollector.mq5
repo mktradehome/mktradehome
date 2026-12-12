@@ -1,0 +1,198 @@
+#property strict
+#property version   "1.00"
+#property description "Read-only Mktradehome research history collector. No trading functions."
+
+input string InpFunctionUrl = "https://pjwqyveitncygamaaybi.supabase.co/functions/v1/research-mt5-candle-ingest";
+input string InpBridgeSecret = "";
+input string InpSymbols = "BTCUSDm,EURUSDm,XAUUSDm,USDJPYm";
+input int    InpHistoryDays = 20;
+input int    InpBatchSize = 400;
+input int    InpTimerSeconds = 300;
+input string InpCollectorVersion = "research-mt5-candle-collector-1.0.0";
+
+#define SYMBOL_COUNT 4
+#define FRAME_COUNT  4
+
+ENUM_TIMEFRAMES Frames[FRAME_COUNT] = { PERIOD_M5, PERIOD_M15, PERIOD_H1, PERIOD_H4 };
+string FrameNames[FRAME_COUNT] = { "M5", "M15", "H1", "H4" };
+string Symbols[SYMBOL_COUNT];
+datetime LastUploaded[SYMBOL_COUNT][FRAME_COUNT];
+
+string CanonicalSymbol(const string brokerSymbol)
+{
+   if(brokerSymbol == "BTCUSDm") return "BTCUSD";
+   if(brokerSymbol == "EURUSDm") return "EURUSD";
+   if(brokerSymbol == "XAUUSDm") return "XAUUSD";
+   if(brokerSymbol == "USDJPYm") return "USDJPY";
+   return "";
+}
+
+string EscapeJson(const string value)
+{
+   string out = value;
+   StringReplace(out, "\\", "\\\\");
+   StringReplace(out, "\"", "\\\"");
+   return out;
+}
+
+bool SendBatch(const string brokerSymbol,
+               const string canonicalSymbol,
+               const string timeframe,
+               const string candleJson,
+               const int count)
+{
+   if(count <= 0) return true;
+   string server = AccountInfoString(ACCOUNT_SERVER);
+   string body = "{\"accountServer\":\"" + EscapeJson(server) +
+      "\",\"brokerSymbol\":\"" + brokerSymbol +
+      "\",\"timeframe\":\"" + timeframe +
+      "\",\"collectorVersion\":\"" + EscapeJson(InpCollectorVersion) +
+      "\",\"candles\":[" + candleJson + "]}";
+
+   char data[];
+   int copied = StringToCharArray(body, data, 0, WHOLE_ARRAY, CP_UTF8);
+   if(copied <= 1) return false;
+   ArrayResize(data, copied - 1);
+
+   char response[];
+   string responseHeaders;
+   string headers = "Content-Type: application/json\r\nx-bridge-secret: " + InpBridgeSecret + "\r\n";
+   ResetLastError();
+   int status = WebRequest("POST", InpFunctionUrl, headers, 20000, data, response, responseHeaders);
+   if(status != 200)
+   {
+      Print("Research collector upload failed. HTTP=", status,
+            " terminal_error=", GetLastError(),
+            " response=", CharArrayToString(response, 0, -1, CP_UTF8));
+      return false;
+   }
+   Print("Research collector stored ", count, " ", canonicalSymbol, " ", timeframe, " candles.");
+   return true;
+}
+
+void CollectFrame(const int symbolIndex, const int frameIndex, const bool initial)
+{
+   string brokerSymbol = Symbols[symbolIndex];
+   string canonicalSymbol = CanonicalSymbol(brokerSymbol);
+   if(canonicalSymbol == "") return;
+
+   datetime now = TimeCurrent();
+   datetime fromTime;
+   if(LastUploaded[symbolIndex][frameIndex] > 0)
+      fromTime = LastUploaded[symbolIndex][frameIndex] + 1;
+   else
+      fromTime = now - (InpHistoryDays * 86400);
+
+   MqlRates rates[];
+   ArraySetAsSeries(rates, false);
+   ResetLastError();
+   int copied = CopyRates(brokerSymbol, Frames[frameIndex], fromTime, now, rates);
+   if(copied <= 0)
+   {
+      Print("No MT5 history returned for ", brokerSymbol, " ", FrameNames[frameIndex],
+            ". CopyRates=", copied, " error=", GetLastError());
+      return;
+   }
+
+   int periodSeconds = PeriodSeconds(Frames[frameIndex]);
+   int batchCount = 0;
+   string batchJson = "";
+   datetime batchLastTime = LastUploaded[symbolIndex][frameIndex];
+
+   for(int i = 0; i < copied; i++)
+   {
+      datetime candleTime = rates[i].time;
+      if(candleTime <= LastUploaded[symbolIndex][frameIndex]) continue;
+      if(candleTime + periodSeconds > now) continue; // completed bars only
+
+      if(batchCount > 0) batchJson += ",";
+      int digits = (int)SymbolInfoInteger(brokerSymbol, SYMBOL_DIGITS);
+      batchJson += StringFormat(
+         "{\"time\":%I64d,\"open\":%s,\"high\":%s,\"low\":%s,\"close\":%s,\"tickVolume\":%I64d,\"realVolume\":%I64d}",
+         (long)candleTime,
+         DoubleToString(rates[i].open, digits),
+         DoubleToString(rates[i].high, digits),
+         DoubleToString(rates[i].low, digits),
+         DoubleToString(rates[i].close, digits),
+         (long)rates[i].tick_volume,
+         (long)rates[i].real_volume
+      );
+      batchCount++;
+      batchLastTime = candleTime;
+
+      if(batchCount >= InpBatchSize)
+      {
+         if(!SendBatch(brokerSymbol, canonicalSymbol, FrameNames[frameIndex], batchJson, batchCount))
+            return;
+         LastUploaded[symbolIndex][frameIndex] = batchLastTime;
+         batchCount = 0;
+         batchJson = "";
+      }
+   }
+
+   if(batchCount > 0)
+   {
+      if(SendBatch(brokerSymbol, canonicalSymbol, FrameNames[frameIndex], batchJson, batchCount))
+         LastUploaded[symbolIndex][frameIndex] = batchLastTime;
+   }
+}
+
+void CollectAll(const bool initial)
+{
+   for(int s = 0; s < SYMBOL_COUNT; s++)
+      for(int f = 0; f < FRAME_COUNT; f++)
+         CollectFrame(s, f, initial);
+}
+
+int OnInit()
+{
+   if(StringLen(InpBridgeSecret) < 16)
+   {
+      Print("Set the existing private MT5 bridge secret in the EA inputs.");
+      return INIT_PARAMETERS_INCORRECT;
+   }
+   if(AccountInfoString(ACCOUNT_SERVER) != "Exness-MT5Trial10")
+   {
+      Print("This research collector is demo-only. Attach it to Exness-MT5Trial10.");
+      return INIT_FAILED;
+   }
+   string parts[];
+   int n = StringSplit(InpSymbols, StringGetCharacter(",", 0), parts);
+   if(n != SYMBOL_COUNT)
+   {
+      Print("InpSymbols must contain exactly four comma-separated Exness symbols.");
+      return INIT_PARAMETERS_INCORRECT;
+   }
+   for(int i = 0; i < SYMBOL_COUNT; i++)
+   {
+      StringTrimLeft(parts[i]);
+      StringTrimRight(parts[i]);
+      if(CanonicalSymbol(parts[i]) == "")
+      {
+         Print("Unsupported broker symbol: ", parts[i]);
+         return INIT_PARAMETERS_INCORRECT;
+      }
+      Symbols[i] = parts[i];
+      if(!SymbolSelect(Symbols[i], true))
+      {
+         Print("Could not select MT5 symbol ", Symbols[i]);
+         return INIT_FAILED;
+      }
+      for(int f = 0; f < FRAME_COUNT; f++) LastUploaded[i][f] = 0;
+   }
+
+   Print("Starting read-only research history collection. No trade operations exist in this EA.");
+   CollectAll(true);
+   EventSetTimer(MathMax(60, InpTimerSeconds));
+   return INIT_SUCCEEDED;
+}
+
+void OnTimer()
+{
+   CollectAll(false);
+}
+
+void OnDeinit(const int reason)
+{
+   EventKillTimer();
+}

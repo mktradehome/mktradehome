@@ -833,3 +833,13 @@ Last verified: 2026-11-21 16:24 UTC
 ### Production safety
 - No production signal rules, Approval Centre, MT5 execution bridge, real-account state or trade permissions were changed by these research milestones.
 - Manual trade approval remains mandatory. Research data must remain source-separated from BiQuote data until its timezone and price-feed differences are validated.
+
+
+## 2026-12-12 — Source-aware candle comparison tests
+
+- Re-ran exact timestamp joins after normalizing the BiQuote and MT5 timeframe labels. The original 13,452-overlap comparison remains the baseline; the new per-market/timeframe audit shows disagreement is concentrated unevenly rather than being a single global offset.
+- BTCUSD M15: maximum close difference 0.225337%; three matched bars exceeded 0.05%. The largest discrepancy at 2026-11-22 05:00 UTC is localized: adjacent matched candles were much closer, MT5 had a 05:15 candle absent from BiQuote, and both feeds had a 05:30 candle. The data cannot establish which provider is correct.
+- USDJPY M5: seven matched bars exceeded 0.05% close difference and 68 of 1,946 matched bars had differing candle direction. A 2026-12-08 22:05–22:30 UTC sample showed repeated level divergence across consecutive matched bars, not a timestamp gap.
+- Updated `docs/RESEARCH_COLLECTOR_VALIDATION.md` with exact OHLC evidence, per-market/timeframe comparison results, and a source-aware test gate.
+- Research rule: never merge or substitute BiQuote and Exness candles to fill gaps. Choose one source per test, preserve source labels, report coverage and disagreements, and quarantine unresolved outliers. No synthetic candles.
+- No production signal rules, Approval Centre, real-account state, bridge, or execution settings were changed. Research remains read-only; Real new-entry lock remains active.

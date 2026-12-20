@@ -923,3 +923,13 @@ Last verified: 2026-12-20 18:55 UTC
 - GitHub Actions engine/approval workflow for commit `17e31d7360061165aa6fc8188a9ccb353fb9c0d8` completed successfully (run `50665777172`). This confirms CI for the synced quote-diagnostics source.
 - No production signal thresholds, timeframe confirmation, risk checks, Approval Centre, trade queue, account permissions or execution settings were changed. No trade was placed.
 - Remaining checks: verify the Cloudflare Pages frontend deployment independently; confirm Real bridge heartbeat only when the MT5 terminal reports a new snapshot; continue observing the first FX/metals session reopen. Research candle staging remains separate from production.
+
+
+### Storage and cleanup audit — 2026-12-20
+
+- Audited Supabase database footprint: approximately 85 MB total at check time. The largest public tables are research MT5 candle staging (18 MB; 36,248 rows), Market Structure shadow snapshots (14 MB; 11,564 rows), Market Foresight forecasts (6,717 rows) and outcomes (6,224 rows), production trade signals (4,391 rows), market candle archive (30,405 rows), and trade alerts (4,390 rows).
+- MT5 queue contains 74 historical records (45 executed, 14 expired, 15 failed); trade journal contains 45 CLOSED records. There are 2 account snapshots. Alert table has 4,362 unread and 28 read rows.
+- These records are not automatically classified as trash: candle staging, shadow observations, forecast/outcome pairs, signal history, execution queue and trade journal are evidence required for strategy evaluation, loss review, and auditability. The current 85 MB footprint does not justify a blind reset.
+- No database rows, storage objects, trade records, alerts or research history were deleted or modified in this audit.
+- Cleanup must be scoped and approved. Candidate low-risk cleanup is a reviewed notification cleanup (e.g. archive/mark old alerts read) and a retention policy for future shadow snapshots; do not delete completed forecast outcomes, MT5 candles, signals, trade journal or queue history without a verified export and an explicit retention decision.
+- Frontend CI for account-selector persistence commit `a1fa68663a3b1049da0270fd9a297feb1498d0f1` passed (run `50664765330`). The workflow covers type checks, inline dashboard JavaScript syntax and engine/approval tests; it is not a Pages deployment job. The live `mktradehome.pages.dev` site could not be fetched from this environment, and no Cloudflare deployment-status connector is available here, so the live frontend deployment and browser persistence behaviour remain unverified.

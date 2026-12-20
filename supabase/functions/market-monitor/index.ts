@@ -176,8 +176,14 @@ Deno.serve(async(req)=>{
     if(intelligenceError)console.error("MKTRADEHOME_INTELLIGENCE_SAVE_ERROR",symbol,intelligenceError.message);
     const candidate=buildCandidate(tf,quote);
     if(!candidate||!validateCandidate(candidate)){
-     results.push({symbol,signal:"WAIT",reason:diagnoseCandidate(tf,quote),setupWatch,timeframes:tf,intelligence,
-      intelligenceSaved:!intelligenceError});continue;
+     const rejectionReason=diagnoseCandidate(tf,quote);
+     const {error:diagnosticSaveError}=await db.from("market_analysis_snapshots").update({
+      summary:intelligence.summary+" ENGINE DECISION: "+rejectionReason,
+      updated_at:new Date().toISOString()
+     }).eq("user_id",DASHBOARD_USER_ID).eq("symbol",symbol);
+     if(diagnosticSaveError)console.error("MKTRADEHOME_DIAGNOSTIC_SAVE_ERROR",symbol,diagnosticSaveError.message);
+     results.push({symbol,signal:"WAIT",reason:rejectionReason,setupWatch,timeframes:tf,intelligence,
+      intelligenceSaved:!intelligenceError,diagnosticSaved:!diagnosticSaveError});continue;
     }
     const qualityFrame = (frame: Indicators) => ({
      emaAligned: candidate.signal === "BUY" ? frame.ema20 >= frame.ema50 : frame.ema20 <= frame.ema50,

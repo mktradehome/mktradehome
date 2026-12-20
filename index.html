@@ -1033,7 +1033,7 @@ async function refreshChartTrade(){
  const real=selectedAccount()==="real";
  const expectedServer=real?"Exness-MT5Real30":MT5_SERVER;
  try{
-  const snapshotPromise=supabaseClient.functions.invoke("mt5-bridge?action=dashboard_snapshot"+(real?"&account=real":""),{method:"GET"});
+  const snapshotPromise=supabaseClient.functions.invoke(real?"mt5-real-bridge?action=dashboard_snapshot":"mt5-bridge?action=dashboard_snapshot",{method:"GET"});
   const queuePromise=real?Promise.resolve({data:{success:true,trades:[]}}):supabaseClient.functions.invoke("mt5-bridge?action=dashboard_queue",{method:"GET"}).catch(error=>({data:null,error}));
   const [snapshotResult,queueResult]=await Promise.all([snapshotPromise,queuePromise]);
   const sd=snapshotResult.data,se=snapshotResult.error;

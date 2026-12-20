@@ -152,6 +152,22 @@ Deno.serve(async(req)=>{
    try{
     const q=quotes[symbol],bid=Number(q?.bid),ask=Number(q?.ask),age=Number(q?.quoteAgeSeconds);
     const quote={bid,ask,stale:q?.stale,marketState:symbol==="BTCUSD"?"open":String(q?.marketState||"").toLowerCase(),quoteAgeSeconds:age};
+    console.log("MKTRADEHOME_QUOTE_STATUS",JSON.stringify({symbol,providerSymbol:q?.symbol||null,bidPresent:Number.isFinite(bid)&&bid>0,askPresent:Number.isFinite(ask)&&ask>=bid,marketState:quote.marketState,stale:quote.stale,quoteAgeSeconds:age,providerTimestamp:q?.timestamp||q?.lastQuoteAt||null,source:q?.source||null}));
+    // Persist each genuine provider quote so the dashboard history is based on
+    // observed data, not synthetic or backfilled prices.
+    if(q && Number.isFinite(bid) && Number.isFinite(ask) && bid>0 && ask>=bid &&
+       Number.isFinite(age) && age>=0 && age<=300 && quote.stale===false &&
+       quote.marketState==="open"){
+      const observedAt=new Date(Date.now()-age*1000).toISOString();
+      const capturedAt=new Date().toISOString();
+      const {error:quoteArchiveError}=await db.from("market_quote_archive").upsert({
+        symbol,observed_at:observedAt,bid,ask,spread:ask-bid,
+        quote_age_seconds:age,market_state:quote.marketState,stale:false,
+        timestamp_source:"derived_from_provider_quote_age",source:"biquote.io",
+        captured_at:capturedAt
+      },{onConflict:"symbol,observed_at"});
+      if(quoteArchiveError) console.error("MKTRADEHOME_QUOTE_ARCHIVE_ERROR",symbol,quoteArchiveError.message);
+    }
     // Preserve newly completed candles on every scheduled scan, even if the quote is stale.
     const sets=await Promise.all(frames.map(f=>getFrame(symbol,f)));
     try{
@@ -161,7 +177,8 @@ Deno.serve(async(req)=>{
      console.error("MKTRADEHOME_CANDLE_ARCHIVE_ERROR",symbol,archiveError instanceof Error?archiveError.message:"archive failed");
     }
     if(!q||quote.stale!==false||quote.marketState!=="open"||!Number.isFinite(age)||age<0||age>30||!Number.isFinite(bid)||!Number.isFinite(ask)||bid<=0||ask<bid){
-     results.push({symbol,signal:"WAIT",reason:"Quote is stale, invalid or market is not confirmed open."});continue;
+     const reason=!q?"QUOTE_MISSING: provider returned no quote for "+symbol+".":quote.marketState!=="open"?"MARKET_CLOSED: "+symbol+" is not confirmed open; last quote age "+(Number.isFinite(age)?age:"unknown")+" seconds.":quote.stale!==false||!Number.isFinite(age)||age<0||age>30?"QUOTE_STALE: "+symbol+" quote is stale or older than 30 seconds (age "+(Number.isFinite(age)?age:"unknown")+" seconds).":"QUOTE_INVALID: "+symbol+" bid/ask is missing or invalid.";
+     results.push({symbol,signal:"WAIT",reason,quoteAgeSeconds:age,marketState:quote.marketState});continue;
     }
     const tf={} as Record<Timeframe,ReturnType<typeof analyseTimeframe>>;
     for(let i=0;i<frames.length;i++)tf[frames[i].key]=analyseTimeframe(sets[i],frames[i].key);

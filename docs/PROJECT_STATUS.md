@@ -890,3 +890,15 @@ Last verified: 2026-11-21 16:24 UTC
 - No trade queue rows were created or changed during this review. No live trade was placed. Demo and Real execution protections remain unchanged.
 - Next verification: confirm Cloudflare Pages has deployed commit `d0742b2`; then, when the owner's MT5 terminal is online, check that the Real EA sends a fresh snapshot and the dashboard receives it through `mt5-real-bridge`. Separately continue end-to-end candidate-to-Approval-Centre verification when a genuine fresh signal is produced.
 
+
+### Demo account and historical collector verification — 2026-12-20
+
+- Verified a fresh Demo MT5 account snapshot from `Exness-MT5Trial10` / account `486163696` at 2026-12-20 18:43:34 UTC: balance/equity/free margin 484.68, zero open positions, and `positions_complete=true`.
+- Verified the separate historical collector is writing to `research_mt5_candle_staging` with collector version `research-mt5-candle-collector-1.0.3`, source `exness_mt5`, and account server `Exness-MT5Trial10`.
+- Staging coverage: BTCUSD has H4/H1/M15/M5 candles through 2026-12-20; EURUSD, XAUUSD and USDJPY have H4/H1/M15/M5 history through the Friday 2026-12-18 market close. The collector's latest BTC M5 receipt advanced again at 18:44 UTC.
+- OHLC integrity audit across the 15 market/timeframe groups: zero invalid OHLC rows and zero duplicate candle timestamps. Data remains in the research staging table; it has not been promoted into the production candle archive or signal engine. Source-aware comparison and session-gap gates remain mandatory before any promotion.
+- Current market analysis correctly blocks a BTC entry: 15M showed BUY, but 1H and 4H remained WAIT; the production rule requires explicit 1H confirmation. No candidate or trade was forced.
+- Quote archive review: BTCUSD has a fresh quote at 18:41 UTC. The latest archived EURUSD, XAUUSD and USDJPY quotes are from 2026-12-11, so they are not usable as current quotes even though older rows retain a non-stale flag. Weekend market closure explains the absence of new FX/metals candles today, but the archive age itself must be checked rather than trusting the stored flag. These markets remain blocked until fresh market-open quotes and candles resume.
+- No production signal rules, Approval Centre records, trade queues, Real-account settings or execution gates were changed. Demo EA execution remains OFF; Real execution remains hard-locked OFF. No trade was placed.
+- Next checks: investigate why the quote archive has not advanced for EURUSD/XAUUSD/USDJPY, verify Cloudflare has deployed the account-selector persistence fix, and continue observing the collector through the next FX/metals market session before considering any research-data promotion.
+

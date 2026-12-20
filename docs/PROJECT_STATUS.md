@@ -1,6 +1,6 @@
 # Mktradehome — Current Project Status
 
-Last verified: 2026-11-21 16:24 UTC
+Last verified: 2026-12-20 18:55 UTC
 
 ## Project and safety
 - Private personal Exness trading assistant; dashboard: https://mktradehome.pages.dev/
@@ -910,3 +910,16 @@ Last verified: 2026-11-21 16:24 UTC
 - Deployed `market-monitor` v75 with diagnostic logging for each symbol's provider quote state, quote age, provider timestamp and source. The WAIT reason now distinguishes missing quote, closed market, stale quote and invalid bid/ask. All existing freshness, candle, timeframe, risk and manual-approval gates remain unchanged.
 - Synced the deployed v75 `market-monitor/index.ts` into GitHub commit `17e31d7360061165aa6fc8188a9ccb353fb9c0d8`. Deployment is active; the next scheduled five-minute scan must be observed to verify the new quote diagnostics and identify whether the provider is returning closed-market or stale data for EURUSD, XAUUSD and USDJPY.
 - No trade execution, account permissions, production thresholds or research-data promotion changed.
+
+
+### Post-v75 live verification — 2026-12-20 18:55 UTC
+
+- Confirmed the five-minute `mktradehome-market-monitor` cron is active and the 18:55 UTC run succeeded. Supabase logs identify the running deployment as `market-monitor` v75, confirming the new diagnostics executed after deployment.
+- Provider quote diagnostics at 18:55: BTCUSD was open with bid/ask present, `stale=false`, quote age 1 second, provider timestamp 18:55:01 UTC. EURUSD, XAUUSD and USDJPY were all `marketState=closed`, `stale=true`, with last provider quotes from Friday 2026-12-18 around 21:57–21:58 UTC and ages around 45 hours. These are last-known prices only and are blocked from new entries.
+- BTCUSD production scan returned WAIT, not a candidate: 15M was BUY, but 1H and 4H were WAIT; 5M indicators were mixed. The separate Market Structure shadow reported NO_ALIGNMENT / WAIT. It saved shadow snapshots only and explicitly made no production writes, approvals, queue items, alerts or trades.
+- BTC 5M/15M/1H/4H candle audit returned the expected timeframes and cadence. The 5M close was recent; higher-timeframe candles were completed and retained the existing timeframe-confirmation checks.
+- Confirmed a fresh Demo MT5 account snapshot at 18:55:25 UTC from `Exness-MT5Trial10` / account `486163696`: balance/equity/free margin USD 484.68, margin 0, zero open positions, `positions_complete=true`. MT5 terminal bridge health/peek and snapshot POST requests were returning HTTP 200 at the same time.
+- Real account snapshot remains old (last saved 2026-12-12 04:51 UTC); do not display or treat it as live. Real execution remains hard-locked OFF.
+- GitHub Actions engine/approval workflow for commit `17e31d7360061165aa6fc8188a9ccb353fb9c0d8` completed successfully (run `50665777172`). This confirms CI for the synced quote-diagnostics source.
+- No production signal thresholds, timeframe confirmation, risk checks, Approval Centre, trade queue, account permissions or execution settings were changed. No trade was placed.
+- Remaining checks: verify the Cloudflare Pages frontend deployment independently; confirm Real bridge heartbeat only when the MT5 terminal reports a new snapshot; continue observing the first FX/metals session reopen. Research candle staging remains separate from production.

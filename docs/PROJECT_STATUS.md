@@ -869,3 +869,11 @@ Last verified: 2026-11-21 16:24 UTC
 - Audited live inputs: at the latest check BTC quote/Foresight were current but Structure had no directional alignment; FX/metals quote and Foresight archives were stale during the market pause, and Structure reported WAIT_DATA. The latest technical candidate was outside its 10-minute validity window.
 - Correct result at that moment is WAIT/no fresh candidate, not a forced signal. First authenticated dashboard run is still required to verify the complete saved snapshot path.
 - No production signals, Approval Centre, MT5 bridge/account data, trade queues or execution switches were changed. No automated execution or cron was enabled.
+
+
+### BTC signal-generation investigation — 2026-12-19
+- Reviewed live Supabase Edge Function logs and deployed `market-monitor` v72. The scheduled monitor was actively processing BTC candles; BTC 5M/15M/1H/4H candles passed the provider cadence checks in the reviewed runs.
+- No BTC candidate was saved because timeframe confirmation did not pass. Recent logged examples showed 1H=WAIT and 15M=WAIT, with 5M=SELL/WAIT; the production candidate builder requires explicit 1H and 15M confirmation and does not treat a developing setup as an entry.
+- No evidence was found that the Approval Centre dropped a newly generated candidate; the reviewed scans did not generate one to send there. Full candidate-to-Approval-Centre delivery remains unverified until a fresh candidate is legitimately generated.
+- Deployed `market-monitor` v73 to persist the exact candidate rejection reason in `market_analysis_snapshots.summary`, so Scanner Health & Opportunity Log can show why a market remains WAIT. This is an observability-only change: signal thresholds, timeframe rules, approval checks, risk controls and execution settings are unchanged.
+- Demo-only testing remains in force. EA execution stays OFF; no trade, approval or queue item was created by this investigation.

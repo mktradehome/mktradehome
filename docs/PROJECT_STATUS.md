@@ -902,3 +902,11 @@ Last verified: 2026-11-21 16:24 UTC
 - No production signal rules, Approval Centre records, trade queues, Real-account settings or execution gates were changed. Demo EA execution remains OFF; Real execution remains hard-locked OFF. No trade was placed.
 - Next checks: investigate why the quote archive has not advanced for EURUSD/XAUUSD/USDJPY, verify Cloudflare has deployed the account-selector persistence fix, and continue observing the collector through the next FX/metals market session before considering any research-data promotion.
 
+
+### Market quote diagnostics — 2026-12-20
+
+- Investigated the deployed `market-monitor` v74 and confirmed it only archives quote rows when the provider reports `stale=false`, `marketState=open`, and quote age at most 300 seconds. Therefore an old latest archived quote can mean no eligible open-market quote has been archived; the archive's old `stale` field must not be treated as a current quote status.
+- Reviewed the provider's published API guidance: closed markets return the last known tick with `marketState=closed`; forex generally stops quoting between Friday and Sunday. A closed-market last price is context only, never a tradable quote. Source: https://biquote.io/docs/.
+- Deployed `market-monitor` v75 with diagnostic logging for each symbol's provider quote state, quote age, provider timestamp and source. The WAIT reason now distinguishes missing quote, closed market, stale quote and invalid bid/ask. All existing freshness, candle, timeframe, risk and manual-approval gates remain unchanged.
+- Synced the deployed v75 `market-monitor/index.ts` into GitHub commit `17e31d7360061165aa6fc8188a9ccb353fb9c0d8`. Deployment is active; the next scheduled five-minute scan must be observed to verify the new quote diagnostics and identify whether the provider is returning closed-market or stale data for EURUSD, XAUUSD and USDJPY.
+- No trade execution, account permissions, production thresholds or research-data promotion changed.
